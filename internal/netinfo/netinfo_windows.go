@@ -41,8 +41,7 @@ func Networks() ([]model.Network, error) {
 		}
 	}
 	var out []model.Network
-	bestMetric := ^uint32(0)
-	bestIdx := -1
+	var metrics []uint32
 	for aa := (*windows.IpAdapterAddresses)(unsafe.Pointer(&buf[0])); aa != nil; aa = aa.Next {
 		if aa.OperStatus != windows.IfOperStatusUp || aa.IfType == windows.IF_TYPE_SOFTWARE_LOOPBACK {
 			continue
@@ -70,26 +69,30 @@ func Networks() ([]model.Network, error) {
 		if ip := sockaddrIPv4(aa.Dhcpv4Server); ip != nil && !ip.IsUnspecified() {
 			dhcp = ip.String()
 		}
+		kind := kindOf(aa.IfType, name+" "+desc)
 		for ua := aa.FirstUnicastAddress; ua != nil; ua = ua.Next {
 			ip := sockaddrIPv4(ua.Address)
-			if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			if ip == nil || ip.IsLoopback() {
+				continue
+			}
+			// Adresse automatique 169.254.x.x : gardée sur une vraie carte
+			// (portable relié en direct à un appareil sans DHCP), ignorée
+			// sur les cartes virtuelles, qui en portent presque toutes.
+			if ip.IsLinkLocalUnicast() && (!physical(kind) || mac == "") {
 				continue
 			}
 			n := model.Network{
 				Name: name, Description: desc, Index: int(aa.IfIndex),
-				Kind: kindOf(aa.IfType, name+" "+desc), MAC: mac,
+				Kind: kind, MAC: mac,
 				IP: ip.String(), PrefixLen: int(ua.OnLinkPrefixLength),
 				Gateway: gw, DNS: dns, DHCPServer: dhcp,
 			}
 			out = append(out, n)
-			if gw != "" && aa.Ipv4Metric < bestMetric {
-				bestMetric = aa.Ipv4Metric
-				bestIdx = len(out) - 1
-			}
+			metrics = append(metrics, aa.Ipv4Metric)
 		}
 	}
-	if bestIdx >= 0 {
-		out[bestIdx].IsDefault = true
+	if i := pickDefault(out, metrics); i >= 0 {
+		out[i].IsDefault = true
 	}
 	return finish(out), nil
 }

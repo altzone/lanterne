@@ -444,6 +444,8 @@ export interface Network {
   ip: string;
   cidr: string;
   prefixLen: number;
+  /** Cible proposée pour un scan : le sous-réseau, ou le /24 du poste s'il est trop grand. */
+  scanCidr?: string;
   hosts: number;
   gateway?: string;
   dns?: string[];
@@ -587,6 +589,8 @@ export interface Capabilities {
   captureDetail?: string;
   ouiEntries: number;
   configDir?: string;
+  /** Des mots de passe enregistrés n'ont pas pu être relus par Windows. */
+  secretsUnreadable?: boolean;
   demo?: boolean;
   hostname?: string;
   protocolsCount?: number;

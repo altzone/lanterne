@@ -151,8 +151,8 @@ type scan struct {
 	targets   []netip.Addr
 	targetSet map[netip.Addr]struct{}
 	nets      []model.Network
-	network   *model.Network // interface de rattachement (peut être nil)
-	onLink    []netip.Prefix
+	network   *model.Network  // interface de rattachement (peut être nil)
+	links     []hostdisc.Link // sous-réseaux où l'ARP fait preuve, interface du scan en tête
 	localIPs  map[string]*model.Network
 	ports     []int
 	nmapPath  string
@@ -180,7 +180,7 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 	nets, _ := netinfo.Networks()
 	if strings.TrimSpace(req.Targets) == "" {
 		if def := netinfo.Default(nets); def != nil {
-			req.Targets = def.CIDR
+			req.Targets = def.ScanCIDR
 		}
 	}
 	targets, err := netinfo.ParseTargets(req.Targets)
@@ -200,9 +200,6 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 	}
 	for i := range nets {
 		sc.localIPs[nets[i].IP] = &nets[i]
-		if p, err := netip.ParsePrefix(nets[i].CIDR); err == nil {
-			sc.onLink = append(sc.onLink, p)
-		}
 	}
 	// Interface de rattachement : celle demandée, sinon celle dont le
 	// sous-réseau contient la première cible, sinon l'interface par défaut.
@@ -217,6 +214,7 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 	if sc.network == nil {
 		sc.network = netinfo.Default(nets)
 	}
+	sc.links = arpLinks(nets, sc.network)
 	sc.ports, err = portscan.Ports(profile, "")
 	if err != nil {
 		return e.State(), err
@@ -390,12 +388,7 @@ func (e *Engine) run(sc *scan) {
 		defer disc.Done()
 		opts := hostdisc.Options{
 			Timeout: time.Duration(sc.settings.PingTimeoutMs) * time.Millisecond,
-			OnLink:  sc.onLink,
-		}
-		if sc.network != nil {
-			if a, err := netip.ParseAddr(sc.network.IP); err == nil {
-				opts.SourceIP = a
-			}
+			Links:   sc.links,
 		}
 		hostdisc.Sweep(sc.ctx, sc.targets, opts, func(h hostdisc.Host) {
 			ip := h.IP.String()
@@ -1088,4 +1081,41 @@ func sortDevices(list []model.Device) {
 		}
 		return list[i].Key < list[j].Key
 	})
+}
+
+// arpLinks rend les sous-réseaux où une réponse ARP fait preuve, celui de
+// l'interface du scan en tête : chaque cible est interrogée depuis la carte
+// de son propre sous-réseau.
+//
+// Deux sortes d'interfaces en sont écartées. Celles qui n'ont pas d'adresse
+// matérielle (WireGuard, tunnels IP) n'ont pas d'ARP du tout. Les cartes VPN
+// qui en ont une (TAP) répondent elles-mêmes à la place de toutes les
+// adresses : chaque adresse du tunnel paraîtrait occupée. Pour leurs
+// cibles, l'ICMP et le TCP décident.
+func arpLinks(nets []model.Network, first *model.Network) []hostdisc.Link {
+	var links []hostdisc.Link
+	add := func(n *model.Network) {
+		if n.MAC == "" || n.Kind == "vpn" {
+			return
+		}
+		prefix, err := netip.ParsePrefix(n.CIDR)
+		if err != nil {
+			return
+		}
+		src, err := netip.ParseAddr(n.IP)
+		if err != nil {
+			return
+		}
+		links = append(links, hostdisc.Link{Prefix: prefix, Source: src, Index: n.Index})
+	}
+	if first != nil {
+		add(first)
+	}
+	for i := range nets {
+		if first != nil && nets[i].Name == first.Name && nets[i].IP == first.IP {
+			continue
+		}
+		add(&nets[i])
+	}
+	return links
 }

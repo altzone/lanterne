@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/altzone/lanterne/internal/model"
+	"github.com/altzone/lanterne/internal/secret"
 )
 
 func open(t *testing.T) *Store {
@@ -175,5 +177,198 @@ func TestOpenSurvivesCorruptFiles(t *testing.T) {
 	}
 	if !reflect.DeepEqual(s.Settings(), normalize(model.DefaultSettings())) {
 		t.Error("réglages par défaut attendus après un fichier illisible")
+	}
+}
+
+// fakeDPAPI remplace le chiffrement de Windows : « chiffrer » retourne le
+// texte à l'envers, précédé de « dpapi: », et chaque sens peut tomber en
+// panne, comme quand la clé du profil est indisponible.
+type fakeDPAPI struct{ sealFails, openFails bool }
+
+func (f *fakeDPAPI) install(t *testing.T) {
+	t.Helper()
+	prevSeal, prevOpen := sealSecret, openSecret
+	t.Cleanup(func() { sealSecret, openSecret = prevSeal, prevOpen })
+	reverse := func(s string) string {
+		r := []rune(s)
+		for i, j := 0, len(r)-1; i < j; i, j = i+1, j-1 {
+			r[i], r[j] = r[j], r[i]
+		}
+		return string(r)
+	}
+	sealSecret = func(plain string) (string, error) {
+		if plain == "" {
+			return "", nil
+		}
+		if f.sealFails {
+			return "", errors.New("clé indisponible")
+		}
+		return "dpapi:" + reverse(plain), nil
+	}
+	openSecret = func(stored string) (string, error) {
+		if !strings.HasPrefix(stored, "dpapi:") {
+			return stored, nil
+		}
+		if f.openFails {
+			return "", secret.ErrUnreadable
+		}
+		return reverse(strings.TrimPrefix(stored, "dpapi:")), nil
+	}
+}
+
+func settingsFile(t *testing.T, dir string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// Si Windows ne peut pas chiffrer, le mot de passe n'est pas écrit du tout —
+// surtout pas en clair — et le reste des réglages est enregistré quand même.
+func TestSecretsNeverWrittenInClear(t *testing.T) {
+	dpapi := &fakeDPAPI{sealFails: true}
+	dpapi.install(t)
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := s.Settings()
+	in.Shares.User, in.Shares.Password = "scan", "MotDePasseTresSecret"
+	in.SNMP.V3 = []model.SNMPv3Cred{{User: "admin", AuthPass: "AuthTresSecret", PrivPass: "PrivTresSecret"}}
+	in.HistoryKeep = 77
+	saved, err := s.SaveSettings(in)
+	if !errors.Is(err, ErrSecretsNotSaved) {
+		t.Fatalf("erreur attendue : ErrSecretsNotSaved, reçu %v", err)
+	}
+	file := settingsFile(t, dir)
+	for _, clear := range []string{"MotDePasseTresSecret", "AuthTresSecret", "PrivTresSecret"} {
+		if strings.Contains(file, clear) {
+			t.Errorf("%q est écrit en clair dans settings.json", clear)
+		}
+	}
+	if !strings.Contains(file, `"historyKeep": 77`) && !strings.Contains(file, `"historyKeep":77`) {
+		t.Errorf("le reste des réglages n'a pas été enregistré :\n%s", file)
+	}
+	// Pour la session en cours, le mot de passe saisi reste utilisable.
+	if saved.Shares.Password != "MotDePasseTresSecret" || s.Settings().SNMP.V3[0].AuthPass != "AuthTresSecret" {
+		t.Error("le mot de passe saisi est perdu pour la session")
+	}
+
+	// Le chiffrement revient : l'enregistrement suivant écrit les secrets.
+	dpapi.sealFails = false
+	if _, err := s.SaveSettings(s.Settings()); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := again.Settings(); got.Shares.Password != "MotDePasseTresSecret" || got.SNMP.V3[0].PrivPass != "PrivTresSecret" {
+		t.Errorf("secrets non relus après le retour du chiffrement : %+v", got.Shares)
+	}
+}
+
+// Un mot de passe que Windows ne sait pas relire au démarrage (profil
+// chargé sans sa clé) n'est pas remplacé par du vide au premier
+// enregistrement : il attend dans le fichier, et se relit quand la clé
+// revient.
+func TestUnreadableSecretIsKept(t *testing.T) {
+	dpapi := &fakeDPAPI{}
+	dpapi.install(t)
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := s.Settings()
+	in.Shares.User, in.Shares.Password = "scan", "partage"
+	in.SNMP.V3 = []model.SNMPv3Cred{
+		{User: "admin", AuthPass: "auth-admin", PrivPass: "priv-admin"},
+		{User: "lecteur", AuthPass: "auth-lecteur"},
+	}
+	if _, err := s.SaveSettings(in); err != nil {
+		t.Fatal(err)
+	}
+	if s.UnreadableSecrets() {
+		t.Error("secrets signalés illisibles alors que tout va bien")
+	}
+
+	// Session sans la clé : rien n'est lisible.
+	dpapi.openFails = true
+	broken, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := broken.Settings()
+	if got.Shares.Password != "" || got.SNMP.V3[0].AuthPass != "" {
+		t.Errorf("un secret illisible doit être vide en mémoire : %+v", got.Shares)
+	}
+	if !broken.UnreadableSecrets() {
+		t.Error("secrets illisibles non signalés")
+	}
+	// L'utilisateur change un autre réglage, ressaisit un seul mot de passe
+	// et supprime un compte SNMP.
+	got.HistoryKeep = 42
+	got.SNMP.V3 = got.SNMP.V3[:1]
+	got.SNMP.V3[0].PrivPass = "nouveau-priv"
+	if _, err := broken.SaveSettings(got); err != nil {
+		t.Fatal(err)
+	}
+	file := settingsFile(t, dir)
+	if strings.Contains(file, "lecteur") {
+		t.Error("le compte supprimé est encore dans le fichier")
+	}
+	if !broken.UnreadableSecrets() {
+		t.Error("il reste des secrets illisibles : le signalement doit rester")
+	}
+
+	// La clé revient : les anciens mots de passe sont toujours là, le
+	// nouveau a remplacé celui qu'il devait remplacer.
+	dpapi.openFails = false
+	healed, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	final := healed.Settings()
+	if final.Shares.Password != "partage" {
+		t.Errorf("mot de passe des partages perdu : %q", final.Shares.Password)
+	}
+	if len(final.SNMP.V3) != 1 || final.SNMP.V3[0].AuthPass != "auth-admin" || final.SNMP.V3[0].PrivPass != "nouveau-priv" {
+		t.Errorf("secrets SNMPv3 : %+v", final.SNMP.V3)
+	}
+	if final.HistoryKeep != 42 {
+		t.Errorf("réglage modifié perdu : %d", final.HistoryKeep)
+	}
+	if healed.UnreadableSecrets() {
+		t.Error("secrets signalés illisibles alors que la clé est revenue")
+	}
+}
+
+// Changer de compte abandonne le mot de passe illisible de l'ancien : il ne
+// doit pas être présenté pour le nouveau.
+func TestUnreadableSecretDroppedWithItsAccount(t *testing.T) {
+	dpapi := &fakeDPAPI{}
+	dpapi.install(t)
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	in := s.Settings()
+	in.Shares.User, in.Shares.Password = "ancien", "secret-ancien"
+	if _, err := s.SaveSettings(in); err != nil {
+		t.Fatal(err)
+	}
+	dpapi.openFails = true
+	broken, _ := Open(dir)
+	got := broken.Settings()
+	got.Shares.User = "nouveau"
+	if _, err := broken.SaveSettings(got); err != nil {
+		t.Fatal(err)
+	}
+	dpapi.openFails = false
+	healed, _ := Open(dir)
+	if final := healed.Settings(); final.Shares.User != "nouveau" || final.Shares.Password != "" {
+		t.Errorf("le mot de passe de l'ancien compte a suivi : %+v", final.Shares)
 	}
 }

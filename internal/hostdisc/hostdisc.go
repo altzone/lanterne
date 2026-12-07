@@ -4,13 +4,14 @@ package hostdisc
 
 import (
 	"context"
-	"github.com/altzone/lanterne/internal/crashlog"
 	"net"
 	"net/netip"
 	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/altzone/lanterne/internal/crashlog"
 )
 
 // Host est un hôte détecté actif.
@@ -22,14 +23,50 @@ type Host struct {
 	Method string        // "arp", "icmp", "tcp" ou "neighbor"
 }
 
+// Link est un sous-réseau directement connecté où une réponse ARP fait
+// preuve : celui d'une carte Ethernet ou Wi-Fi. Les tunnels n'en sont pas :
+// une carte VPN répond elle-même en ARP pour toutes les adresses, ou n'a pas
+// d'ARP du tout.
+type Link struct {
+	Prefix netip.Prefix // sous-réseau de l'interface
+	Source netip.Addr   // adresse du poste sur cette interface : source de l'ARP
+	Index  int          // index de l'interface dans le système, 0 si inconnu
+}
+
+// edge dit si a est l'adresse de réseau ou l'adresse de diffusion du lien :
+// aucun hôte ne les porte.
+func (l Link) edge(a netip.Addr) bool {
+	if !l.Prefix.Addr().Is4() || l.Prefix.Bits() >= 31 {
+		return false
+	}
+	sub := l.Prefix.Masked()
+	if a == sub.Addr() {
+		return true
+	}
+	last := sub.Addr().As4()
+	for i := sub.Bits(); i < 32; i++ {
+		last[i/8] |= 1 << (7 - i%8)
+	}
+	return a == netip.AddrFrom4(last)
+}
+
+// Neighbor est une ligne de la table de voisinage du système.
+type Neighbor struct {
+	IP    netip.Addr
+	MAC   string // AA:BB:CC:DD:EE:FF
+	Index int    // index de l'interface qui a appris l'adresse, 0 si inconnu
+}
+
 // Options règle le balayage.
 type Options struct {
-	Timeout     time.Duration  // délai d'un écho ICMP
-	TCPTimeout  time.Duration  // délai d'une sonde TCP
-	Concurrency int            // adresses sondées en parallèle
-	OnLink      []netip.Prefix // sous-réseaux directement connectés (ARP possible)
-	SourceIP    netip.Addr     // adresse locale à utiliser pour l'ARP
-	TCPPorts    []int          // ports des sondes TCP de dernier recours
+	Timeout     time.Duration // délai d'un écho ICMP
+	TCPTimeout  time.Duration // délai d'une sonde TCP
+	Concurrency int           // adresses sondées en parallèle
+	// Liens où tenter l'ARP. Quand deux liens contiennent la même cible (deux
+	// cartes sur le même réseau), le premier de la liste est utilisé : mettre
+	// en tête l'interface choisie pour le scan.
+	Links    []Link
+	TCPPorts []int // ports des sondes TCP de dernier recours
 }
 
 // DefaultTCPPorts : ports sondés quand ni l'ARP ni l'ICMP ne répondent.
@@ -43,6 +80,34 @@ const (
 	arpAbsent                     // personne n'a répondu : l'hôte n'est pas sur le lien
 	arpUnusable                   // l'ARP n'a pas pu être tenté depuis ce poste
 )
+
+// outcome est la conclusion du sondage d'une adresse.
+type outcome int
+
+const (
+	hostFound  outcome = iota // l'hôte a répondu
+	hostSilent                // rien n'a répondu, sans preuve qu'il soit absent
+	hostAbsent                // preuve d'absence : pas de réponse à l'ARP direct
+)
+
+// probes réunit ce que le balayage demande au système ; les tests y
+// substituent un réseau imaginaire.
+type probes struct {
+	// arp interroge l'hôte en ARP depuis l'adresse src du poste ; nil quand
+	// le système n'offre pas d'ARP actif.
+	arp       func(ip, src netip.Addr) (string, arpVerdict)
+	ping      func(ctx context.Context, ip netip.Addr, timeout time.Duration) (time.Duration, int, bool)
+	tcp       func(ctx context.Context, ip netip.Addr, ports []int, timeout time.Duration) (time.Duration, bool)
+	neighbors func() []Neighbor
+}
+
+func systemProbes() probes {
+	p := probes{ping: Ping, tcp: tcpAlive, neighbors: Neighbors}
+	if arpSupported {
+		p.arp = arpResolve
+	}
+	return p
+}
 
 func (o *Options) defaults() {
 	if o.Timeout <= 0 {
@@ -59,13 +124,15 @@ func (o *Options) defaults() {
 	}
 }
 
-func (o *Options) onLink(a netip.Addr) bool {
-	for _, p := range o.OnLink {
-		if p.Contains(a) {
-			return true
+// link rend le lien sur lequel se trouve a, nil si l'adresse est ailleurs
+// (derrière un routeur, ou sur un tunnel).
+func (o *Options) link(a netip.Addr) *Link {
+	for i := range o.Links {
+		if o.Links[i].Prefix.Contains(a) {
+			return &o.Links[i]
 		}
 	}
-	return false
+	return nil
 }
 
 // Sweep sonde toutes les cibles. onHost est appelé pour chaque hôte actif
@@ -73,12 +140,17 @@ func (o *Options) onLink(a netip.Addr) bool {
 // onProgress reçoit le nombre d'adresses déjà traitées. Les deux peuvent
 // être appelés depuis plusieurs goroutines.
 func Sweep(ctx context.Context, targets []netip.Addr, opts Options, onHost func(Host), onProgress func(done int)) {
+	sweep(ctx, targets, opts, systemProbes(), onHost, onProgress)
+}
+
+func sweep(ctx context.Context, targets []netip.Addr, opts Options, sys probes, onHost func(Host), onProgress func(done int)) {
 	opts.defaults()
 	var (
-		wg    sync.WaitGroup
-		done  atomic.Int64
-		mu    sync.Mutex
-		alive = map[netip.Addr]string{} // IP → MAC connue
+		wg     sync.WaitGroup
+		done   atomic.Int64
+		mu     sync.Mutex
+		alive  = map[netip.Addr]string{}   // IP → MAC connue
+		absent = map[netip.Addr]struct{}{} // l'ARP direct a conclu à l'absence
 	)
 	jobs := make(chan netip.Addr)
 	workers := opts.Concurrency
@@ -94,11 +166,16 @@ func Sweep(ctx context.Context, targets []netip.Addr, opts Options, onHost func(
 				func() {
 					// Une erreur interne sur une adresse n'arrête pas le balayage.
 					defer crashlog.Recover("détection d'un hôte")
-					if h, ok := probe(ctx, ip, &opts); ok {
+					switch h, result := probe(ctx, ip, &opts, sys); result {
+					case hostFound:
 						mu.Lock()
 						alive[ip] = h.MAC
 						mu.Unlock()
 						onHost(h)
+					case hostAbsent:
+						mu.Lock()
+						absent[ip] = struct{}{}
+						mu.Unlock()
 					}
 				}()
 				if onProgress != nil {
@@ -124,7 +201,7 @@ feed:
 	// La table de voisinage du système complète le tableau : MAC des hôtes
 	// vus sans ARP explicite, et hôtes silencieux à l'ICMP mais présents sur
 	// le lien.
-	table := Neighbors()
+	table := sys.neighbors()
 	if len(table) == 0 {
 		return
 	}
@@ -132,47 +209,63 @@ feed:
 	for _, t := range targets {
 		inScope[t] = struct{}{}
 	}
-	for ip, mac := range table {
-		if _, ok := inScope[ip]; !ok {
+	for _, n := range table {
+		if _, ok := inScope[n.IP]; !ok {
 			continue
 		}
-		known, isAlive := alive[ip]
-		switch {
-		case !isAlive:
-			onHost(Host{IP: ip, MAC: mac, Method: "neighbor"})
-		case known == "":
-			onHost(Host{IP: ip, MAC: mac, Method: "neighbor"})
+		// L'ARP direct vient de conclure à l'absence : il est plus récent
+		// que la table, qui garde un moment le souvenir d'un hôte parti.
+		if _, gone := absent[n.IP]; gone {
+			continue
+		}
+		// Seules comptent les lignes apprises par l'interface du lien : une
+		// carte VPN remplit la table d'adresses qu'elle invente, et une
+		// seconde carte sur le même réseau a ses propres souvenirs.
+		link := opts.link(n.IP)
+		if link == nil || link.edge(n.IP) {
+			continue
+		}
+		if link.Index != 0 && n.Index != 0 && n.Index != link.Index {
+			continue
+		}
+		if known, isAlive := alive[n.IP]; !isAlive || known == "" {
+			onHost(Host{IP: n.IP, MAC: n.MAC, Method: "neighbor"})
 		}
 	}
 }
 
-func probe(ctx context.Context, ip netip.Addr, opts *Options) (Host, bool) {
+func probe(ctx context.Context, ip netip.Addr, opts *Options, sys probes) (Host, outcome) {
 	h := Host{IP: ip}
 	if ctx.Err() != nil {
-		return h, false
+		return h, hostSilent
 	}
-	onLink := opts.onLink(ip)
+	link := opts.link(ip)
+	if link != nil && link.edge(ip) {
+		// Adresse de réseau ou de diffusion : tout le monde y répond,
+		// personne ne la porte.
+		return h, hostAbsent
+	}
 	alive := false
-	if onLink && arpSupported {
-		switch mac, verdict := arpResolve(ip, opts.SourceIP); verdict {
+	if link != nil && sys.arp != nil {
+		switch mac, verdict := sys.arp(ip, link.Source); verdict {
 		case arpFound:
 			alive = true
 			h.MAC = mac
 			h.Method = "arp"
 		case arpAbsent:
 			// Sur le lien local, un hôte qui ne répond pas à l'ARP est absent.
-			return h, false
+			return h, hostAbsent
 		case arpUnusable:
 			// L'ARP ne fonctionne pas depuis ce poste : l'ICMP et le TCP
 			// décident, comme pour un hôte hors du lien.
 		}
 	}
 	tries := 1
-	if !onLink {
+	if link == nil {
 		tries = 2
 	}
 	for i := 0; i < tries && ctx.Err() == nil; i++ {
-		if rtt, ttl, ok := Ping(ctx, ip, opts.Timeout); ok {
+		if rtt, ttl, ok := sys.ping(ctx, ip, opts.Timeout); ok {
 			h.RTT, h.TTL = rtt, ttl
 			if !alive {
 				h.Method = "icmp"
@@ -182,13 +275,16 @@ func probe(ctx context.Context, ip netip.Addr, opts *Options) (Host, bool) {
 		}
 	}
 	if !alive && ctx.Err() == nil {
-		if rtt, ok := tcpAlive(ctx, ip, opts.TCPPorts, opts.TCPTimeout); ok {
+		if rtt, ok := sys.tcp(ctx, ip, opts.TCPPorts, opts.TCPTimeout); ok {
 			h.RTT = rtt
 			h.Method = "tcp"
 			alive = true
 		}
 	}
-	return h, alive
+	if alive {
+		return h, hostFound
+	}
+	return h, hostSilent
 }
 
 // tcpAlive tente des connexions TCP : un port ouvert ou un refus explicite

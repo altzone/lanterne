@@ -1,9 +1,12 @@
 package engine
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/altzone/lanterne/internal/hostdisc"
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/netinfo"
 	"github.com/altzone/lanterne/internal/store"
@@ -83,5 +86,38 @@ func TestScanSelf(t *testing.T) {
 		self.Name, self.Type, self.TypeConfidence, self.OS, len(self.Ports), self.Sources, time.Since(state.StartedAt).Round(time.Millisecond))
 	if len(st.Scans()) == 0 {
 		t.Error("le scan n'a pas été enregistré dans l'historique")
+	}
+}
+
+// L'ARP n'est tenté que sur les cartes où il fait preuve, celle du scan en
+// tête.
+func TestARPLinks(t *testing.T) {
+	nets := []model.Network{
+		{Name: "Ethernet", Kind: "ethernet", MAC: "AA:AA:AA:00:00:01", IP: "192.168.1.10", CIDR: "192.168.1.0/24", Index: 7},
+		{Name: "WireGuard", Kind: "vpn", IP: "10.0.0.2", CIDR: "10.0.0.0/24", Index: 20},                             // pas d'ARP
+		{Name: "OpenVPN TAP", Kind: "vpn", MAC: "00:FF:AA:00:00:01", IP: "10.8.0.6", CIDR: "10.8.0.0/24", Index: 21}, // répond pour tout le monde
+		{Name: "Wi-Fi", Kind: "wifi", MAC: "AA:AA:AA:00:00:02", IP: "192.168.50.20", CIDR: "192.168.50.0/24", Index: 9},
+		{Name: "vEthernet (Externe)", Kind: "virtual", MAC: "00:15:5D:00:00:01", IP: "172.20.0.1", CIDR: "172.20.0.0/20", Index: 30},
+		{Name: "Tunnel sans adresse", Kind: "other", IP: "100.64.0.2", CIDR: "100.64.0.0/10", Index: 40},
+	}
+	names := func(links []hostdisc.Link) string {
+		var out []string
+		for _, l := range links {
+			out = append(out, l.Prefix.String()+" depuis "+l.Source.String()+" #"+strconv.Itoa(l.Index))
+		}
+		return strings.Join(out, " ; ")
+	}
+	want := "192.168.50.0/24 depuis 192.168.50.20 #9 ; 192.168.1.0/24 depuis 192.168.1.10 #7 ; 172.20.0.0/20 depuis 172.20.0.1 #30"
+	if got := names(arpLinks(nets, &nets[3])); got != want {
+		t.Errorf("Wi-Fi choisi :\n%s\nattendu :\n%s", got, want)
+	}
+	// Scan lancé sur le VPN : aucun de ses sous-réseaux n'est un lien ARP,
+	// les autres cartes gardent le leur.
+	want = "192.168.1.0/24 depuis 192.168.1.10 #7 ; 192.168.50.0/24 depuis 192.168.50.20 #9 ; 172.20.0.0/20 depuis 172.20.0.1 #30"
+	if got := names(arpLinks(nets, &nets[2])); got != want {
+		t.Errorf("VPN choisi :\n%s\nattendu :\n%s", got, want)
+	}
+	if got := names(arpLinks(nets, nil)); got != want {
+		t.Errorf("sans interface choisie :\n%s\nattendu :\n%s", got, want)
 	}
 }

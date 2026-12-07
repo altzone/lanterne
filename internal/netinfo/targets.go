@@ -166,7 +166,7 @@ func Default(nets []model.Network) *model.Network {
 		}
 	}
 	for i := range nets {
-		if nets[i].Kind == "ethernet" || nets[i].Kind == "wifi" {
+		if physical(nets[i].Kind) && !linkLocal(nets[i].IP) {
 			return &nets[i]
 		}
 	}
@@ -176,6 +176,53 @@ func Default(nets []model.Network) *model.Network {
 	return nil
 }
 
+func physical(kind string) bool { return kind == "ethernet" || kind == "wifi" }
+
+// linkLocal dit si l'adresse est une adresse automatique 169.254.x.x, celle
+// qu'une carte se donne quand aucun serveur DHCP ne répond.
+func linkLocal(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	return err == nil && a.IsLinkLocalUnicast()
+}
+
+// pickDefault choisit, parmi les interfaces qui ont une passerelle, celle à
+// proposer par défaut ; -1 s'il n'y en a pas. metrics[i] est la métrique de
+// route de nets[i] (la plus petite l'emporte, à genre égal).
+//
+// Une carte Ethernet ou Wi-Fi passe avant un VPN, même quand celui-ci a posé
+// une route par défaut de plus petite métrique : le réseau à inventorier est
+// celui où le poste est branché, pas celui de l'entreprise au bout du
+// tunnel. Une carte virtuelle n'est retenue que faute de carte physique
+// (commutateur externe Hyper-V, qui porte alors le réseau principal).
+func pickDefault(nets []model.Network, metrics []uint32) int {
+	rank := func(kind string) int {
+		switch {
+		case physical(kind):
+			return 0
+		case kind == "vpn":
+			return 3
+		case kind == "virtual":
+			return 2
+		}
+		return 1
+	}
+	best := -1
+	for i := range nets {
+		if nets[i].Gateway == "" {
+			continue
+		}
+		if best < 0 {
+			best = i
+			continue
+		}
+		ri, rb := rank(nets[i].Kind), rank(nets[best].Kind)
+		if ri < rb || (ri == rb && metrics[i] < metrics[best]) {
+			best = i
+		}
+	}
+	return best
+}
+
 // finish complète les champs dérivés et trie : route par défaut d'abord,
 // puis interfaces physiques, puis le reste.
 func finish(nets []model.Network) []model.Network {
@@ -183,12 +230,17 @@ func finish(nets []model.Network) []model.Network {
 		n := &nets[i]
 		if p, err := netip.ParsePrefix(n.IP + "/" + strconv.Itoa(n.PrefixLen)); err == nil {
 			n.CIDR = p.Masked().String()
+			n.ScanCIDR = n.CIDR
 			bits := 32 - p.Bits()
 			switch {
 			case bits <= 1:
 				n.Hosts = 1 << uint(bits)
 			case bits > 16:
-				n.Hosts = MaxTargets
+				// Plus de 65 536 adresses : un balayage n'en finirait pas
+				// et serait refusé. On propose le /24 du poste ; le
+				// sous-réseau entier reste lisible dans CIDR.
+				n.ScanCIDR = netip.PrefixFrom(p.Addr(), 24).Masked().String()
+				n.Hosts = 254
 			default:
 				n.Hosts = (1 << uint(bits)) - 2
 			}
@@ -198,7 +250,9 @@ func finish(nets []model.Network) []model.Network {
 		switch {
 		case n.IsDefault:
 			return 0
-		case n.Kind == "ethernet" || n.Kind == "wifi":
+		case linkLocal(n.IP):
+			return 4
+		case physical(n.Kind):
 			return 1
 		case n.Kind == "vpn":
 			return 2

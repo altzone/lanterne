@@ -108,6 +108,11 @@ func Ping(ctx context.Context, ip netip.Addr, timeout time.Duration) (time.Durat
 	if err != nil || !ok || r.Status != ipSuccess {
 		return 0, 0, false
 	}
+	// La réponse doit venir de l'adresse interrogée : à un écho envoyé à une
+	// adresse de diffusion, ce sont les voisins qui répondent.
+	if r.Address != addrValue(ip) {
+		return 0, 0, false
+	}
 	rtt := time.Duration(r.RoundTripTime) * time.Millisecond
 	if rtt == 0 {
 		// L'API arrondit à la milliseconde : en dessous, on garde la mesure locale.
@@ -207,8 +212,8 @@ func ARPLookup(ip, src netip.Addr) (string, error) {
 }
 
 // Neighbors lit la table ARP du système (GetIpNetTable).
-func Neighbors() map[netip.Addr]string {
-	out := map[netip.Addr]string{}
+func Neighbors() []Neighbor {
+	var out []Neighbor
 	var size uint32
 	procGetIpNetTable.Call(0, uintptr(unsafe.Pointer(&size)), 0)
 	if size == 0 {
@@ -251,8 +256,11 @@ func Neighbors() map[netip.Addr]string {
 			if zero {
 				continue
 			}
-			ip := netip.AddrFrom4([4]byte{row[16], row[17], row[18], row[19]})
-			out[ip] = strings.ToUpper(hw.String())
+			out = append(out, Neighbor{
+				IP:    netip.AddrFrom4([4]byte{row[16], row[17], row[18], row[19]}),
+				MAC:   strings.ToUpper(hw.String()),
+				Index: int(binary.LittleEndian.Uint32(row[0:4])),
+			})
 		}
 		return out
 	}

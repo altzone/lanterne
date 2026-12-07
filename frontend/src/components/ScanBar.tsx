@@ -3,7 +3,7 @@ import { Play, Square } from "lucide-react";
 import { api } from "../api";
 import { setState, useStore } from "../store";
 import { t, tn } from "../i18n";
-import { run } from "../lib/util";
+import { networkLabel, run, scanTarget } from "../lib/util";
 import { Button, Segmented } from "./ui";
 
 export function ScanBar() {
@@ -29,13 +29,13 @@ export function ScanBar() {
             disabled={running}
             onChange={(e) => {
               const n = networks.find((x) => x.name === e.target.value);
-              setState({ form: { ...form, iface: e.target.value, targets: n?.cidr ?? form.targets } });
+              setState({ form: { ...form, iface: e.target.value, targets: n ? scanTarget(n) : form.targets } });
             }}
           >
             {networks.length === 0 && <option value="">—</option>}
             {networks.map((n) => (
               <option key={n.name + n.ip} value={n.name}>
-                {n.name} · {n.ip}
+                {networkLabel(n)}
               </option>
             ))}
           </select>
@@ -52,7 +52,7 @@ export function ScanBar() {
             onChange={(e) => setState({ form: { ...form, targets: e.target.value } })}
             onKeyDown={(e) => e.key === "Enter" && submit()}
           />
-          {net && net.cidr === form.targets.trim() && <span className="scan-count">{tn("scan.hosts", net.hosts)}</span>}
+          {net && scanTarget(net) === form.targets.trim() && <span className="scan-count">{tn("scan.hosts", net.hosts)}</span>}
         </label>
         <Segmented
           label="Profil"

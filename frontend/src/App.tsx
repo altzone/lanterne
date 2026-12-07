@@ -18,6 +18,7 @@ import { HistoryView } from "./views/HistoryView";
 import { MonitorView } from "./views/MonitorView";
 import { SettingsView } from "./views/SettingsView";
 import { Logo } from "./components/Icons";
+import { scanTarget } from "./lib/util";
 import { CrashNotice } from "./components/CrashNotice";
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -81,7 +82,7 @@ async function boot() {
     monitor,
     listening,
     form: {
-      targets: scan.running && scan.targets ? scan.targets : net?.cidr ?? "",
+      targets: scan.running && scan.targets ? scan.targets : net ? scanTarget(net) : "",
       iface: net?.name ?? "",
       profile: settings.profile || "standard",
     },

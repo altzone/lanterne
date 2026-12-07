@@ -110,6 +110,7 @@ func (a *App) GetCapabilities() model.Capabilities {
 		OUIEntries: oui.Count(), ConfigDir: winpkg.RealPath(a.store.Dir()), Demo: a.demo,
 		ProtocolsCount: len(discovery.Protocols()),
 		Secrets:        secret.Available(), ShareSession: shares.SessionAvailable(),
+		SecretsUnreadable: a.store.UnreadableSecrets(),
 	}
 	c.Hostname, _ = os.Hostname()
 	settings := a.store.Settings()

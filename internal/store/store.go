@@ -38,7 +38,15 @@ type Store struct {
 	settings model.Settings
 	known    map[string]*Known
 	scans    []model.ScanSummary
+	// Mots de passe enregistrés que Windows n'a pas su relire au
+	// chargement : leur forme chiffrée, par compte. Ils sont réécrits tels
+	// quels tant que l'utilisateur ne les a pas remplacés.
+	kept map[string]string
 }
+
+// ErrSecretsNotSaved : les réglages sont enregistrés, mais pas les mots de
+// passe, que Windows n'a pas pu chiffrer. Ils ne sont jamais écrits en clair.
+var ErrSecretsNotSaved = errors.New("réglages enregistrés, sauf les mots de passe : Windows n'a pas pu les chiffrer. Ils restent utilisables jusqu'à la fermeture de Lanterne")
 
 // DefaultDir retourne le dossier de données de l'application.
 func DefaultDir() string {
@@ -57,11 +65,11 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "scans"), 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{dir: dir, settings: model.DefaultSettings(), known: map[string]*Known{}}
+	s := &Store{dir: dir, settings: model.DefaultSettings(), known: map[string]*Known{}, kept: map[string]string{}}
 	// Les fichiers absents ou illisibles laissent les valeurs par défaut :
 	// un fichier corrompu ne doit jamais empêcher l'application de démarrer.
 	_ = readJSON(filepath.Join(dir, "settings.json"), &s.settings)
-	s.settings = normalize(secrets(s.settings, secret.Open))
+	s.settings = normalize(s.openSecrets(s.settings))
 	var list []*Known
 	if readJSON(filepath.Join(dir, "devices.json"), &list) == nil {
 		for _, k := range list {
@@ -141,27 +149,96 @@ func (s *Store) Settings() model.Settings {
 	return s.settings
 }
 
-// SaveSettings valide et enregistre les réglages.
+// SaveSettings valide et enregistre les réglages. Si Windows ne peut pas
+// chiffrer un mot de passe, tout le reste est enregistré et l'erreur est
+// ErrSecretsNotSaved.
 func (s *Store) SaveSettings(in model.Settings) (model.Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.settings = normalize(in)
-	return s.settings, writeJSON(filepath.Join(s.dir, "settings.json"), secrets(s.settings, secret.Seal))
+	out, sealErr := s.sealSecrets(s.settings)
+	if err := writeJSON(filepath.Join(s.dir, "settings.json"), out); err != nil {
+		return s.settings, err
+	}
+	return s.settings, sealErr
 }
 
-// secrets retourne une copie des réglages dont les mots de passe sont passés
-// par f : chiffrés avant l'écriture, déchiffrés après la lecture.
-func secrets(in model.Settings, f func(string) string) model.Settings {
-	in.Shares.Password = f(in.Shares.Password)
+// UnreadableSecrets dit si des mots de passe enregistrés n'ont pas pu être
+// relus (et attendent d'être saisis de nouveau).
+func (s *Store) UnreadableSecrets() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.kept) > 0
+}
+
+// Chiffrement et déchiffrement d'un secret : remplacés dans les tests pour
+// simuler un Windows dont la clé du profil est indisponible.
+var (
+	sealSecret = secret.Seal
+	openSecret = secret.Open
+)
+
+// eachSecret appelle f pour chaque mot de passe des réglages, avec une clé
+// qui désigne le compte auquel il appartient. Les réglages rendus sont une
+// copie : ceux reçus ne sont pas modifiés.
+func eachSecret(in model.Settings, f func(key string, value *string)) model.Settings {
+	f("partages\x00"+in.Shares.User, &in.Shares.Password)
 	if len(in.SNMP.V3) > 0 {
 		v3 := make([]model.SNMPv3Cred, len(in.SNMP.V3))
-		for i, c := range in.SNMP.V3 {
-			c.AuthPass, c.PrivPass = f(c.AuthPass), f(c.PrivPass)
-			v3[i] = c
+		copy(v3, in.SNMP.V3)
+		for i := range v3 {
+			f("snmpv3\x00"+v3[i].User+"\x00auth", &v3[i].AuthPass)
+			f("snmpv3\x00"+v3[i].User+"\x00priv", &v3[i].PrivPass)
 		}
 		in.SNMP.V3 = v3
 	}
 	return in
+}
+
+// openSecrets déchiffre les mots de passe après la lecture. Celui que
+// Windows ne sait pas relire (profil chargé sans sa clé, fichier copié
+// d'un autre poste) est laissé vide en mémoire, et sa forme chiffrée mise
+// de côté : l'effacer du fichier le perdrait pour de bon.
+func (s *Store) openSecrets(in model.Settings) model.Settings {
+	return eachSecret(in, func(key string, value *string) {
+		plain, err := openSecret(*value)
+		if err != nil {
+			s.kept[key] = *value
+			plain = ""
+		}
+		*value = plain
+	})
+}
+
+// sealSecrets chiffre les mots de passe avant l'écriture. Aucun n'est
+// jamais écrit en clair là où le chiffrement existe : si Windows échoue, le
+// champ garde ce que le fichier contenait de chiffré, ou reste vide.
+func (s *Store) sealSecrets(in model.Settings) (model.Settings, error) {
+	var failed error
+	current := map[string]bool{}
+	out := eachSecret(in, func(key string, value *string) {
+		current[key] = true
+		if *value == "" {
+			// Pas de nouvelle saisie : un mot de passe illisible reste en place.
+			*value = s.kept[key]
+			return
+		}
+		sealed, err := sealSecret(*value)
+		if err != nil {
+			failed = ErrSecretsNotSaved
+			*value = s.kept[key]
+			return
+		}
+		*value = sealed
+		delete(s.kept, key)
+	})
+	// Compte supprimé ou renommé : son ancien mot de passe ne sert plus.
+	for key := range s.kept {
+		if !current[key] {
+			delete(s.kept, key)
+		}
+	}
+	return out, failed
 }
 
 // Meta retourne les données saisies par l'utilisateur pour un appareil.

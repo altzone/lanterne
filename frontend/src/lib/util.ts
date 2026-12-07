@@ -1,7 +1,21 @@
 // Fonctions utilitaires partagées par les vues.
-import type { Device, Port, PortMapping, Share, ShareScan, TLSReport } from "../types";
+import type { Device, Network, Port, PortMapping, Share, ShareScan, TLSReport } from "../types";
 import { toast } from "../store";
 import { t } from "../i18n";
+
+/** Cible à proposer quand on choisit une interface. */
+export function scanTarget(n: Network): string {
+  return n.scanCidr || n.cidr;
+}
+
+/** Libellé d'une interface dans un sélecteur : son nom, son adresse, et son genre quand ce n'est pas une carte ordinaire. */
+export function networkLabel(n: Network): string {
+  let label = `${n.name} · ${n.ip}`;
+  if (n.kind === "vpn") label += ` · ${t("net.kind.vpn")}`;
+  else if (n.kind === "virtual") label += ` · ${t("net.kind.virtual")}`;
+  else if (n.ip.startsWith("169.254.")) label += ` · ${t("net.kind.auto")}`;
+  return label;
+}
 
 export function ipToNum(ip: string | undefined): number {
   if (!ip) return Number.MAX_SAFE_INTEGER;

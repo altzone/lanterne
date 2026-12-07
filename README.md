@@ -11,7 +11,7 @@ Un seul exécutable d'environ 15 Mo, sans installation, interface en français e
 
 | Domaine | Détail |
 |---|---|
-| **Détection des hôtes** | ARP, ICMP et sondes TCP en parallèle ; un /24 est balayé en quelques secondes. Plages libres : `192.168.1.0/24`, `10.0.0.1-50`, adresses isolées. |
+| **Détection des hôtes** | ARP, ICMP et sondes TCP en parallèle ; un /24 est balayé en quelques secondes. Plages libres : `192.168.1.0/24`, `10.0.0.1-50`, adresses isolées. Sur un poste à plusieurs cartes, chaque cible est interrogée depuis la carte de son sous-réseau ; à travers un VPN, où l'ARP ne prouve rien, seuls l'ICMP et le TCP décident. Le réseau proposé par défaut est celui de la carte Ethernet ou Wi-Fi, pas celui du VPN. |
 | **Adresses MAC** | Constructeur d'après le registre IEEE embarqué (MA-L, MA-M, MA-S). Repère les adresses **privées aléatoires** des iPhone, Android et Windows récents, et les plages des **machines virtuelles** (VMware, Hyper-V, Proxmox, VirtualBox, Docker…). |
 | **Type d'appareil** | Routeur, switch, point d'accès, NAS, imprimante, caméra, téléphone, TV, console, onduleur, objet connecté… avec un indice de confiance et la liste des indices retenus. S'appuie sur une [base de connaissances](docs/connaissances.md) embarquée (constructeurs, noms d'usine, bannières) que l'on peut corriger : un type rectifié à la main s'applique, si on le veut, à tout le constructeur ou au modèle. |
 | **Ports et services** | Scan TCP rapide puis identification active : SSH, HTTP(S), SMB, RDP, LDAP, bases de données, MQTT, RTSP, SIP, IPP… Trois profils : rapide, standard, approfondi. |
@@ -80,7 +80,7 @@ Lanterne ne fait que **lire**. Il n'écrit sur aucun partage, ne modifie aucun r
 Pour lister les partages, Lanterne se présente aux hôtes qui exposent SMB, dans cet ordre : votre session Windows, le compte saisi dans les réglages s'il y en a un, puis le compte invité et la session anonyme.
 
 - **Session Windows** (activée par défaut) : comme l'Explorateur, Windows s'identifie avec votre compte. Lanterne ne le fait qu'auprès d'adresses privées. Sur un réseau que vous ne maîtrisez pas (hôtel, salon, réseau d'un client), désactivez ce réglage : un hôte malveillant pourrait recevoir une preuve d'authentification NTLM à votre nom.
-- **Compte des réglages** : son mot de passe, comme ceux de SNMPv3, est chiffré par Windows (DPAPI). Seul votre compte, sur ce poste, peut le relire.
+- **Compte des réglages** : son mot de passe, comme ceux de SNMPv3, est chiffré par Windows (DPAPI). Seul votre compte, sur ce poste, peut le relire. Si Windows ne peut pas chiffrer (session ouverte sans le profil de l'utilisateur), le mot de passe n'est pas enregistré du tout, jamais en clair ; un mot de passe que Windows ne sait pas relire est conservé tel quel en attendant une nouvelle saisie.
 - Les communautés SNMP v1 / v2c sont enregistrées en clair dans `%AppData%\Lanterne\settings.json`.
 
 N'utilisez Lanterne que sur des réseaux que vous administrez ou pour lesquels vous avez une autorisation.

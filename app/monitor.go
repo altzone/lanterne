@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	"github.com/altzone/lanterne/internal/engine"
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/netinfo"
+	"github.com/altzone/lanterne/internal/store"
 )
 
 // monitor relance périodiquement un scan rapide et signale les changements.
@@ -54,7 +56,7 @@ func (m *monitor) start(cfg model.MonitorSettings) (model.MonitorState, error) {
 		} else {
 			nets, _ := netinfo.Networks()
 			if def := netinfo.Default(nets); def != nil {
-				cfg.Targets = def.CIDR
+				cfg.Targets = def.ScanCIDR
 			}
 		}
 	}
@@ -65,7 +67,8 @@ func (m *monitor) start(cfg model.MonitorSettings) (model.MonitorState, error) {
 	cfg.Enabled = true
 	settings := m.app.store.Settings()
 	settings.Monitor = cfg
-	if _, err := m.app.store.SaveSettings(settings); err != nil {
+	// Un mot de passe que Windows n'a pas pu chiffrer n'empêche pas de surveiller.
+	if _, err := m.app.store.SaveSettings(settings); err != nil && !errors.Is(err, store.ErrSecretsNotSaved) {
 		return m.snapshot(), err
 	}
 

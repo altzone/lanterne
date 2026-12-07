@@ -206,8 +206,8 @@ func traceHop(ctx context.Context, ip netip.Addr, ttl int, timeout time.Duration
 }
 
 // Neighbors lit la table de voisinage du noyau (/proc/net/arp).
-func Neighbors() map[netip.Addr]string {
-	out := map[netip.Addr]string{}
+func Neighbors() []Neighbor {
+	var out []Neighbor
 	f, err := os.Open("/proc/net/arp")
 	if err != nil {
 		return out
@@ -224,7 +224,13 @@ func Neighbors() map[netip.Addr]string {
 		if err != nil {
 			continue
 		}
-		out[ip] = strings.ToUpper(fs[3])
+		n := Neighbor{IP: ip, MAC: strings.ToUpper(fs[3])}
+		if len(fs) >= 6 {
+			if ifc, err := net.InterfaceByName(fs[5]); err == nil {
+				n.Index = ifc.Index
+			}
+		}
+		out = append(out, n)
 	}
 	return out
 }

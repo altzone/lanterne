@@ -5,7 +5,7 @@ import { api } from "../api";
 import { selectDevice, setState, useStore } from "../store";
 import { fmtAgo, fmtDateTime, fmtTime, t, typeLabel } from "../i18n";
 import type { MonitorEvent, MonitorSettings } from "../types";
-import { changeLabel, displayName, run } from "../lib/util";
+import { changeLabel, displayName, networkLabel, run, scanTarget } from "../lib/util";
 import { Button, Dot, Empty, Field, Toggle } from "../components/ui";
 import { TypeIcon } from "../components/Icons";
 import { getState } from "../store";
@@ -99,11 +99,11 @@ export function MonitorView() {
             <Field label={t("scan.network")}>
               <select value={cfg.interface ?? ""} disabled={locked} onChange={(e) => {
                 const n = networks.find((x) => x.name === e.target.value);
-                setCfg({ ...cfg, interface: e.target.value, targets: n?.cidr ?? cfg.targets });
+                setCfg({ ...cfg, interface: e.target.value, targets: n ? scanTarget(n) : cfg.targets });
               }}>
                 {networks.map((n) => (
                   <option key={n.name + n.ip} value={n.name}>
-                    {n.name} · {n.ip}
+                    {networkLabel(n)}
                   </option>
                 ))}
               </select>

@@ -1,6 +1,6 @@
 // Vue Réglages.
 import { useEffect, useState } from "react";
-import { CircleCheck, Info, Plus, Trash2, X } from "lucide-react";
+import { CircleCheck, Info, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { api } from "../api";
 import { setState, useStore } from "../store";
 import { t } from "../i18n";
@@ -125,8 +125,13 @@ export function SettingsView() {
     setBusy(false);
     if (saved) {
       applySettings(saved);
-      setState({ caps: await api.capabilities().catch(() => caps) });
+    } else {
+      // L'enregistrement peut avoir réussi en partie (mots de passe que
+      // Windows n'a pas pu chiffrer) : on relit ce que l'application a retenu.
+      const kept = await api.settings().catch(() => undefined);
+      if (kept) applySettings(kept);
     }
+    setState({ caps: await api.capabilities().catch(() => caps) });
   };
 
   // Langue et thème s'appliquent tout de suite.
@@ -284,8 +289,13 @@ export function SettingsView() {
             </div>
           </div>
           <p className="note-line">
-            <Info size={14} /> {caps?.secrets ? t("set.shares.storage") : t("set.shares.storage.plain")}
+            <Info size={14} /> {caps?.secrets ? t("set.shares.storage") : caps?.os === "windows" ? t("set.secrets.unsaved") : t("set.shares.storage.plain")}
           </p>
+          {caps?.secretsUnreadable && (
+            <p className="note-line">
+              <TriangleAlert size={14} /> {t("set.secrets.unreadable")}
+            </p>
+          )}
         </Card>
 
         <Card title={t("set.snmp")}>
@@ -309,8 +319,13 @@ export function SettingsView() {
             </Field>
           </div>
           <p className="note-line">
-            <Info size={14} /> {caps?.secrets ? t("set.snmp.storage") : t("set.snmp.storage.plain")}
+            <Info size={14} /> {caps?.secrets ? t("set.snmp.storage") : caps?.os === "windows" ? t("set.secrets.unsaved") : t("set.snmp.storage.plain")}
           </p>
+          {caps?.secretsUnreadable && (
+            <p className="note-line">
+              <TriangleAlert size={14} /> {t("set.secrets.unreadable")}
+            </p>
+          )}
         </Card>
 
         <Card title={t("set.tls")}>

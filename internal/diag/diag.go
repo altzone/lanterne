@@ -224,15 +224,18 @@ func checkStorage(_ context.Context, st *state) (string, string) {
 }
 
 func checkSecrets(context.Context, *state) (string, string) {
-	if !secret.Available() {
+	if !secret.Supported() {
 		return Info, "chiffrement DPAPI réservé à Windows"
 	}
 	const sample = "lanterne-diagnostic-é"
-	sealed := secret.Seal(sample)
-	if sealed == sample || !strings.HasPrefix(sealed, "dpapi:") {
+	sealed, err := secret.Seal(sample)
+	if err != nil {
+		return Fail, "DPAPI : " + lastPart(err) + " ; les mots de passe saisis ne seront pas enregistrés"
+	}
+	if !secret.Sealed(sealed) {
 		return Fail, "DPAPI n'a pas chiffré la valeur"
 	}
-	if secret.Open(sealed) != sample {
+	if back, err := secret.Open(sealed); err != nil || back != sample {
 		return Fail, "DPAPI ne relit pas la valeur chiffrée"
 	}
 	return OK, "chiffrement et relecture DPAPI corrects"
@@ -276,7 +279,13 @@ func checkNeighbors(_ context.Context, st *state) (string, string) {
 	}
 	detail := fmt.Sprintf("%d entrée(s)", len(table))
 	if st.gw.IsValid() {
-		if mac, ok := table[st.gw]; ok {
+		mac := ""
+		for _, n := range table {
+			if n.IP == st.gw {
+				mac = n.MAC
+			}
+		}
+		if mac != "" {
 			detail += " ; passerelle présente (" + maskMAC(mac) + ")"
 		} else {
 			detail += " ; passerelle absente de la table"
@@ -403,7 +412,7 @@ func checkSweep(ctx context.Context, st *state) (string, string) {
 		methods = map[string]int{}
 	)
 	start := time.Now()
-	hostdisc.Sweep(ctx, targets, hostdisc.Options{OnLink: []netip.Prefix{prefix}, SourceIP: st.self}, func(h hostdisc.Host) {
+	hostdisc.Sweep(ctx, targets, hostdisc.Options{Links: []hostdisc.Link{{Prefix: prefix, Source: st.self, Index: st.net.Index}}}, func(h hostdisc.Host) {
 		mu.Lock()
 		defer mu.Unlock()
 		prev, seen := hosts[h.IP]

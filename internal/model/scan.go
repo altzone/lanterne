@@ -4,19 +4,22 @@ import "time"
 
 // Network décrit une interface réseau locale et son sous-réseau IPv4.
 type Network struct {
-	Name        string   `json:"name"`                  // nom convivial ("Wi-Fi", "Ethernet")
-	Description string   `json:"description,omitempty"` // modèle de la carte
-	Index       int      `json:"index"`
-	Kind        string   `json:"kind"` // "ethernet","wifi","virtual","vpn","other"
-	MAC         string   `json:"mac,omitempty"`
-	IP          string   `json:"ip"`
-	CIDR        string   `json:"cidr"` // "192.168.1.0/24"
-	PrefixLen   int      `json:"prefixLen"`
-	Hosts       int      `json:"hosts"` // nombre d'adresses à scanner
-	Gateway     string   `json:"gateway,omitempty"`
-	DNS         []string `json:"dns,omitempty"`
-	DHCPServer  string   `json:"dhcpServer,omitempty"`
-	IsDefault   bool     `json:"isDefault,omitempty"` // porte la route par défaut
+	Name        string `json:"name"`                  // nom convivial ("Wi-Fi", "Ethernet")
+	Description string `json:"description,omitempty"` // modèle de la carte
+	Index       int    `json:"index"`
+	Kind        string `json:"kind"` // "ethernet","wifi","virtual","vpn","other"
+	MAC         string `json:"mac,omitempty"`
+	IP          string `json:"ip"`
+	CIDR        string `json:"cidr"` // "192.168.1.0/24"
+	PrefixLen   int    `json:"prefixLen"`
+	// Cible proposée pour un scan : le sous-réseau, ou seulement le /24 du
+	// poste quand le sous-réseau est trop grand pour être balayé (10.0.0.0/8).
+	ScanCIDR   string   `json:"scanCidr"`
+	Hosts      int      `json:"hosts"` // nombre d'adresses de ScanCIDR
+	Gateway    string   `json:"gateway,omitempty"`
+	DNS        []string `json:"dns,omitempty"`
+	DHCPServer string   `json:"dhcpServer,omitempty"`
+	IsDefault  bool     `json:"isDefault,omitempty"` // porte la route par défaut
 }
 
 // Profils de scan.
@@ -244,6 +247,9 @@ type Capabilities struct {
 	Demo           bool   `json:"demo,omitempty"` // données de démonstration
 	Hostname       string `json:"hostname,omitempty"`
 	ProtocolsCount int    `json:"protocolsCount,omitempty"`
-	Secrets        bool   `json:"secrets"`      // mots de passe chiffrés à l'enregistrement
-	ShareSession   bool   `json:"shareSession"` // la session Windows peut servir à lister les partages
+	Secrets        bool   `json:"secrets"` // mots de passe chiffrés à l'enregistrement
+	// Des mots de passe enregistrés n'ont pas pu être relus : ils sont
+	// conservés tels quels en attendant une nouvelle saisie.
+	SecretsUnreadable bool `json:"secretsUnreadable,omitempty"`
+	ShareSession      bool `json:"shareSession"` // la session Windows peut servir à lister les partages
 }
