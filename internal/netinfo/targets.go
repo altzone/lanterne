@@ -56,7 +56,7 @@ func ParseTargets(spec string) ([]netip.Addr, error) {
 					break
 				}
 			}
-		case strings.Contains(f, "-"):
+		case isRange(f):
 			parts := strings.SplitN(f, "-", 2)
 			a, err := netip.ParseAddr(parts[0])
 			if err != nil || !a.Is4() {
@@ -207,4 +207,16 @@ func finish(nets []model.Network) []model.Network {
 	}
 	sort.SliceStable(nets, func(i, j int) bool { return rank(nets[i]) < rank(nets[j]) })
 	return nets
+}
+
+// isRange dit si un champ a la forme d'une plage (« 10.0.0.1-50 »). Un nom
+// d'hôte contient souvent un tiret lui aussi (« DESKTOP-7K2QH1P ») : seul ce
+// qui précède le tiret, s'il est une adresse IPv4, fait une plage.
+func isRange(f string) bool {
+	head, _, ok := strings.Cut(f, "-")
+	if !ok {
+		return false
+	}
+	a, err := netip.ParseAddr(head)
+	return err == nil && a.Is4()
 }

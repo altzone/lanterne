@@ -41,6 +41,8 @@ meross	iot	sure		Meross
 
 La ligne la plus précise l'emporte : raison sociale exacte, puis la plus longue suite de mots.
 
+Le fichier a deux parties. La première, écrite à la main, tient les marques courantes et l'emporte en cas de doute. La seconde classe une à une environ 2 900 raisons sociales du registre ; elle vient d'un classement assisté de six des huit tranches du registre, dont à peu près la moitié a été relue une seconde fois (les lignes non relues ne dépassent pas `likely`). Elle contient certainement des erreurs : une ligne fausse se corrige ou se supprime.
+
 Deux règles de prudence :
 
 1. Une clé courte attrape trop. Les mots sont comparés entiers (`ring` ne reconnaît pas « Engineering »), mais `ring` reconnaîtrait toute société dont le nom contient le mot « Ring ». Dans le doute, préférer `^` ou `=`.

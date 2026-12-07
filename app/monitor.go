@@ -115,6 +115,7 @@ func (m *monitor) publish() {
 }
 
 func (m *monitor) loop(ctx context.Context, cfg model.MonitorSettings) {
+	defer crashlog.Recover("app.monitor")
 	interval := time.Duration(cfg.IntervalMin) * time.Minute
 	for {
 		m.pass(ctx, cfg)

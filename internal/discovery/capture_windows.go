@@ -319,9 +319,21 @@ func captureFrames(ctx context.Context, s *session, filter string, handle func(f
 	// La boucle tourne dans sa propre goroutine et ferme elle-même la
 	// capture : si le pilote ne rend pas la main, la découverte ne reste pas
 	// bloquée pour autant.
+	// pcap_breakloop ne doit jamais chevaucher pcap_close : l'un écrit dans la
+	// structure que l'autre libère, et le plantage qui s'ensuit dans la DLL
+	// emporte tout le programme. Le verrou les ordonne ; closed interdit
+	// d'interrompre une capture déjà fermée.
+	var mu sync.Mutex
+	closed := false
+	ptr := h.ptr
 	done := make(chan error, 1)
 	go func() {
-		defer h.close()
+		defer func() {
+			mu.Lock()
+			closed = true
+			h.close()
+			mu.Unlock()
+		}()
 		defer func() {
 			if rec := recover(); rec != nil {
 				done <- fmt.Errorf("erreur interne : %v", rec)
@@ -348,9 +360,11 @@ func captureFrames(ctx context.Context, s *session, filter string, handle func(f
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		if lib.breakLoop != 0 {
-			syscall.SyscallN(lib.breakLoop, h.ptr)
+		mu.Lock()
+		if !closed && lib.breakLoop != 0 {
+			syscall.SyscallN(lib.breakLoop, ptr)
 		}
+		mu.Unlock()
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):

@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -67,6 +68,7 @@ type Options struct {
 	NmapPath string       // chemin de Nmap choisi dans les réglages
 	Notify   func() error // envoie une notification de test (facultatif)
 	Notes    string       // texte ajouté à la fin du rapport (arrêt brutal précédent...)
+	Skip     []string     // vérifications à ne pas lancer (identifiants de IDs)
 
 	OnStart func(id string) // appelé avant chaque vérification
 	OnCheck func(c Check)   // appelé après chaque vérification
@@ -130,7 +132,12 @@ func Run(ctx context.Context, opts Options) Report {
 		if opts.OnStart != nil {
 			opts.OnStart(s.id)
 		}
-		c := runStep(ctx, s, st)
+		var c Check
+		if slices.Contains(opts.Skip, s.id) {
+			c = Check{ID: s.id, Status: Info, Detail: "vérification non lancée (demandé)"}
+		} else {
+			c = runStep(ctx, s, st)
+		}
 		rep.Checks = append(rep.Checks, c)
 		if opts.OnCheck != nil {
 			opts.OnCheck(c)

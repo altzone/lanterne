@@ -90,7 +90,8 @@ func sendEcho(ip netip.Addr, timeout time.Duration, ttl int) (reply icmpEchoRepl
 		uintptr(len(buf)),
 		uintptr(ms),
 	)
-	if n == 0 {
+	// La fonction rend un DWORD : les bits hauts du registre ne comptent pas.
+	if uint32(n) == 0 {
 		return reply, false, nil
 	}
 	reply = *(*icmpEchoReply)(unsafe.Pointer(&buf[0]))
@@ -146,7 +147,9 @@ func arpResolve(ip, src netip.Addr) (string, arpVerdict) {
 	if errors.As(err, &code) {
 		return "", arpVerdictOf(uint32(code))
 	}
-	return "", arpAbsent // réponse reçue mais inutilisable (adresse nulle)
+	// SendARP a réussi sans rendre d'adresse matérielle (interface sans ARP :
+	// tunnel, WWAN). Ce n'est pas une absence : ICMP et TCP décideront.
+	return "", arpUnusable
 }
 
 // arpVerdictOf interprète le code rendu par SendARP. Seuls deux codes disent
@@ -180,8 +183,8 @@ func ARPLookup(ip, src netip.Addr) (string, error) {
 		uintptr(unsafe.Pointer(&mac[0])),
 		uintptr(unsafe.Pointer(&size)),
 	)
-	if ret != 0 {
-		return "", fmt.Errorf("SendARP : %w", windows.Errno(ret))
+	if code := uint32(ret); code != 0 { // DWORD : bits hauts ignorés
+		return "", fmt.Errorf("SendARP : %w", windows.Errno(code))
 	}
 	if size != 6 {
 		return "", fmt.Errorf("SendARP : adresse de %d octets", size)
@@ -195,6 +198,10 @@ func ARPLookup(ip, src netip.Addr) (string, error) {
 	}
 	if zero {
 		return "", errors.New("SendARP : adresse nulle")
+	}
+	if hw[0]&1 != 0 {
+		// Adresse de groupe (diffusion) : ce n'est pas un hôte.
+		return "", errors.New("SendARP : adresse de diffusion")
 	}
 	return strings.ToUpper(hw.String()), nil
 }
@@ -210,10 +217,10 @@ func Neighbors() map[netip.Addr]string {
 	for i := 0; i < 3; i++ {
 		buf := make([]byte, size)
 		ret, _, _ := procGetIpNetTable.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0)
-		if ret == uintptr(windows.ERROR_INSUFFICIENT_BUFFER) {
+		if uint32(ret) == uint32(windows.ERROR_INSUFFICIENT_BUFFER) {
 			continue
 		}
-		if ret != 0 || len(buf) < 4 {
+		if uint32(ret) != 0 || len(buf) < 4 {
 			return out
 		}
 		// MIB_IPNETTABLE : dwNumEntries puis des MIB_IPNETROW de 24 octets

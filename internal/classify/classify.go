@@ -113,6 +113,11 @@ func Apply(d *m.Device) {
 	if !isKnown && d.Vendor != "" {
 		known, isKnown = kb.Vendor(d.Vendor)
 	}
+	// Une adresse de machine virtuelle porte le nom de l'hyperviseur, pas
+	// celui d'un fabricant d'appareils : le constructeur n'y dit rien du type.
+	if d.MACInfo != nil && d.MACInfo.Kind == m.MACVirtual {
+		isKnown = false
+	}
 	if isKnown {
 		detail := d.Vendor
 		if known.Brand != "" && !kb.BrandIn(known.Brand, detail) {

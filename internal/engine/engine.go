@@ -275,9 +275,31 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 	go func() {
 		defer crashlog.Recover("engine.Start")
 		defer close(done)
+		defer e.abandon(state.ID)
 		e.run(sc)
 	}()
 	return state, nil
+}
+
+// abandon remet le moteur au repos quand un scan s'arrête sans être passé
+// par finish (erreur interne) : sinon il resterait « en cours » et plus aucun
+// scan ne pourrait démarrer.
+func (e *Engine) abandon(id string) {
+	e.mu.Lock()
+	if !e.state.Running || e.state.ID != id {
+		e.mu.Unlock()
+		return
+	}
+	if e.cancel != nil {
+		e.cancel()
+		e.cancel = nil
+	}
+	e.state.Running = false
+	e.state.Phase = model.PhaseError
+	e.state.FinishedAt = time.Now()
+	final := e.state
+	e.mu.Unlock()
+	e.emit.Emit(EventState, final)
 }
 
 func allInside(targets []netip.Addr, cidr string) bool {

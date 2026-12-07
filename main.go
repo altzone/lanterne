@@ -192,6 +192,11 @@ func runDiag(args []string) int {
 	} else {
 		registerAppID()
 		opts := app.DiagnosticOptions(application)
+		// Hors de son propre réseau (machine d'intégration continue), on
+		// écarte ce qui sonde le voisinage : LANTERNE_DIAG_SKIP=sweep,gateway
+		if skip := os.Getenv("LANTERNE_DIAG_SKIP"); skip != "" {
+			opts.Skip = strings.Split(skip, ",")
+		}
 		opts.OnStart = func(id string) { write(diag.Label(id) + " … ") }
 		opts.OnCheck = func(c diag.Check) { write(c.Line() + "\n") }
 		rep := diag.Run(context.Background(), opts)
@@ -209,7 +214,11 @@ func runDiag(args []string) int {
 		}
 	}
 	f.Close()
-	_ = exec.Command("notepad.exe", path).Start()
+	// Un chemin donné en argument : l'appelant est un script, il lira le
+	// rapport lui-même.
+	if len(args) == 0 || args[0] == "" {
+		_ = exec.Command("notepad.exe", path).Start()
+	}
 	return code
 }
 

@@ -34,3 +34,21 @@ func TestParseTargets(t *testing.T) {
 		}
 	}
 }
+
+// Un nom d'hôte Windows contient un tiret : ce n'est pas une plage.
+func TestIsRange(t *testing.T) {
+	for spec, want := range map[string]bool{
+		"10.0.0.1-50":         true,
+		"10.0.0.1-10.0.0.50":  true,
+		"DESKTOP-7K2QH1P":     false,
+		"nas-bureau.lan":      false,
+		"192.168.1.10":        false,
+		"imprimante":          false,
+		"2001:db8::1-2":       false,
+		"10.0.0.300-10.0.0.5": false,
+	} {
+		if got := isRange(spec); got != want {
+			t.Errorf("isRange(%q) = %v, attendu %v", spec, got, want)
+		}
+	}
+}
