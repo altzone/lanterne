@@ -1,0 +1,14 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Lanterne",
+  "outputfilename": "Lanterne",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "author": { "name": "Lanterne contributors" },
+  "info": {
+    "productName": "Lanterne",
+    "productVersion": "0.1.0",
+    "copyright": "MIT License",
+    "comments": "Scanner et inventaire du réseau local"
+  }
+}
