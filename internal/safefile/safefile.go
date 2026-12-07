@@ -97,6 +97,37 @@ func replace(from, to string) error {
 	return err
 }
 
+// Remove efface path et tout ce que ce paquet a pu laisser à côté : version
+// précédente, fichier illisible mis de côté, écriture inachevée. Un fichier
+// absent n'est pas une erreur ; un fichier tenu un instant par un autre
+// programme est réessayé.
+func Remove(path string) error {
+	var first error
+	for _, suffix := range []string{"", BackupSuffix, CorruptSuffix, tmpSuffix, BackupSuffix + tmpSuffix} {
+		if err := remove(path + suffix); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+var unlink = os.Remove // remplacé dans les tests
+
+func remove(path string) error {
+	err := unlink(path)
+	for _, d := range retryDelays {
+		if err == nil || errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		time.Sleep(d)
+		err = unlink(path)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 // Outcome dit ce que Read a trouvé.
 type Outcome int
 

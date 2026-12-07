@@ -137,6 +137,18 @@ func Forget(id string) error {
 	return saveLocal()
 }
 
+// ResetLocal oublie toutes les règles apprises et efface leur fichier, copie
+// de secours comprise.
+func ResetLocal() error {
+	localMu.Lock()
+	defer localMu.Unlock()
+	localRules = nil
+	if localPath == "" {
+		return nil
+	}
+	return safefile.Remove(localPath)
+}
+
 // saveLocal écrit le fichier (verrou tenu). Sans chemin, les règles ne
 // vivent que le temps du programme.
 func saveLocal() error {

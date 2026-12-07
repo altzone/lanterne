@@ -155,6 +155,35 @@ func (s *Store) rebuildIndex() []model.ScanSummary {
 	return scans
 }
 
+// Reset efface tout ce que le dossier garde — réglages et mots de passe,
+// appareils connus, historique des scans, avec leurs copies de secours — et
+// repart des réglages d'origine, comme à un premier lancement. Retourne la
+// première erreur rencontrée : un fichier qui n'a pas pu être effacé serait
+// relu au lancement suivant.
+func (s *Store) Reset() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.settings = normalize(model.DefaultSettings())
+	s.known = map[string]*Known{}
+	s.scans = nil
+	s.kept = map[string]string{}
+	s.problems = nil
+
+	var first error
+	note := func(err error) {
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	for _, name := range []string{"settings.json", "devices.json"} {
+		note(safefile.Remove(filepath.Join(s.dir, name)))
+	}
+	scans := filepath.Join(s.dir, "scans")
+	note(os.RemoveAll(scans))
+	note(os.MkdirAll(scans, 0o700))
+	return first
+}
+
 // Dir retourne le dossier de données.
 func (s *Store) Dir() string { return s.dir }
 

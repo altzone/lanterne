@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import type { SNMPv3Cred, Settings } from "../types";
 import { dataProblemText, run } from "../lib/util";
 import { applySettings } from "../App";
-import { Button, Field, Segmented, Toggle } from "../components/ui";
+import { Button, Field, Modal, Segmented, Toggle } from "../components/ui";
 import { Diagnostics } from "../components/Diagnostics";
 import { KnowledgeCard } from "../components/Knowledge";
 
@@ -27,6 +27,113 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
       </header>
       <div className="settings-body">{children}</div>
     </section>
+  );
+}
+
+// État de Npcap : utilisable, absent, ou présent mais inutilisable (et pourquoi).
+function CaptureNote({ state, detail }: { state: string; detail: string }) {
+  if (state === "ok") {
+    return (
+      <p className="note-line is-ok">
+        <CircleCheck size={14} /> {t("set.capture.found")}
+      </p>
+    );
+  }
+  if (state === "missing") {
+    return (
+      <p className="note-line">
+        <Info size={14} /> {t("set.capture.missing")}
+      </p>
+    );
+  }
+  return (
+    <p className="note-line">
+      <TriangleAlert size={14} /> {t(`set.capture.${state}`, { detail })}
+    </p>
+  );
+}
+
+const RESET_ITEMS = ["settings", "devices", "history", "kb", "logs"] as const;
+
+// Remise à zéro de tout ce que Lanterne a enregistré, après confirmation.
+// L'interface est ensuite rechargée : elle repart comme au premier lancement.
+function ResetData() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const restart = () => {
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch {
+      // stockage du navigateur indisponible : rien à effacer
+    }
+    window.location.reload();
+  };
+  const erase = async () => {
+    setBusy(true);
+    try {
+      await api.resetData();
+    } catch (e: any) {
+      // Ce qui pouvait l'être est effacé : le dire, puis recharger.
+      setError(e?.message ?? String(e));
+      setBusy(false);
+      return;
+    }
+    restart();
+  };
+  // Après un échec, fermer la fenêtre recharge : l'application est déjà
+  // repartie de zéro.
+  const close = () => (error ? restart() : !busy && setOpen(false));
+  return (
+    <>
+      <div className="setting-row">
+        <span className="dim">{t("set.reset.hint")}</span>
+        <Button variant="danger" icon={<Trash2 size={15} />} onClick={() => setOpen(true)}>
+          {t("set.reset")}
+        </Button>
+      </div>
+      {open && (
+        <Modal
+          title={t("set.reset.title")}
+          onClose={close}
+          width={520}
+          footer={
+            error ? (
+              <Button variant="primary" onClick={restart}>
+                {t("action.close")}
+              </Button>
+            ) : (
+              <>
+                <Button onClick={close} disabled={busy}>
+                  {t("action.cancel")}
+                </Button>
+                <Button variant="danger" icon={<Trash2 size={15} />} busy={busy} onClick={erase}>
+                  {t("set.reset.confirm")}
+                </Button>
+              </>
+            )
+          }
+        >
+          {error ? (
+            <>
+              <p className="text-danger">{t("set.reset.failed")}</p>
+              <p className="mono small selectable">{error}</p>
+            </>
+          ) : (
+            <>
+              <p>{t("set.reset.body")}</p>
+              <ul className="reset-list">
+                {RESET_ITEMS.map((k) => (
+                  <li key={k}>{t(`set.reset.item.${k}`)}</li>
+                ))}
+              </ul>
+              <p className="dim">{t("set.reset.note")}</p>
+            </>
+          )}
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -347,10 +454,7 @@ export function SettingsView() {
           <Field label={t("set.nmap.path")} wide>
             <input type="text" className="mono" spellCheck={false} value={s.nmap.path ?? ""} placeholder={caps?.nmapPath ?? ""} onChange={(e) => setS({ ...s, nmap: { ...s.nmap, path: e.target.value } })} />
           </Field>
-          <p className={`note-line${caps?.capture ? " is-ok" : ""}`}>
-            {caps?.capture ? <CircleCheck size={14} /> : <Info size={14} />}
-            {caps?.capture ? t("set.capture.found") : t("set.capture.missing")}
-          </p>
+          <CaptureNote state={caps?.captureState ?? (caps?.capture ? "ok" : "missing")} detail={caps?.captureDetail ?? ""} />
         </Card>
 
         <Card title={t("set.data")}>
@@ -380,6 +484,7 @@ export function SettingsView() {
               {t("set.demo")}
             </Button>
           </div>
+          <ResetData />
         </Card>
 
         <Card title={t("set.kb")}>

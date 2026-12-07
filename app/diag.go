@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime"
+	"strings"
 	"time"
 
 	"github.com/altzone/lanterne/internal/crashlog"
@@ -90,13 +90,38 @@ type CrashReport struct {
 }
 
 // GetCrashReport indique si Lanterne s'est arrêté brutalement la fois
-// précédente, et ce qui a été rattrapé depuis le lancement.
+// précédente, et ce qui a été rattrapé depuis le lancement. Text en est le
+// résumé, assez court pour être collé dans un message ; SaveCrashReport
+// enregistre le rapport entier.
 func (a *App) GetCrashReport() CrashReport {
 	text := crashlog.Summary()
 	if text != "" {
-		text = fmt.Sprintf("Lanterne %s — %s/%s\n\n%s", Version, runtime.GOOS, runtime.GOARCH, text)
+		text = Banner() + "\n\n" + text
 	}
 	return CrashReport{Previous: crashlog.Previous(), Errors: crashlog.Recent(), Text: text}
+}
+
+// SaveCrashReport enregistre dans un fichier texte tout ce qui est connu :
+// la trace entière du dernier arrêt brutal, les erreurs rattrapées et, s'il
+// y en a un, le dernier diagnostic. Retourne le chemin, ou "" si
+// l'utilisateur a annulé.
+func (a *App) SaveCrashReport() (string, error) {
+	text := crashlog.Full()
+	if text == "" {
+		return "", errors.New("aucun rapport à enregistrer")
+	}
+	a.mu.Lock()
+	diagText := a.lastDiag
+	a.mu.Unlock()
+	text = Banner() + "\n\n" + text
+	if diagText != "" {
+		text += "=== Dernier diagnostic ===\n" + diagText + "\n"
+	}
+	name := fmt.Sprintf("lanterne-rapport-%s.txt", time.Now().Format("2006-01-02-1504"))
+	// Fins de ligne de Windows et marque d'ordre des octets : le Bloc-notes
+	// affiche ainsi les lignes et les accents.
+	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
+	return a.platform.SaveFile(name, []byte("\ufeff"+text))
 }
 
 // DismissCrashReport oublie la trace de l'arrêt brutal précédent.

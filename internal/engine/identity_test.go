@@ -398,3 +398,120 @@ func TestLive(t *testing.T) {
 		t.Error("appareil refusé après un nouveau scan")
 	}
 }
+
+func TestClear(t *testing.T) {
+	b := newBench(t)
+	b.pass(false, arp("192.168.1.10", macA), arp("192.168.1.11", macB))
+	b.e.SetFeed([]model.FeedItem{{IP: "192.168.1.10"}})
+	if len(b.e.Devices()) != 2 || len(b.e.Feed()) != 1 || b.e.State().ID == "" {
+		t.Fatalf("préparation : %d appareils, %d annonces, état %+v", len(b.e.Devices()), len(b.e.Feed()), b.e.State())
+	}
+
+	if err := b.e.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(b.e.Devices()); n != 0 {
+		t.Errorf("%d appareil(s) après la remise à zéro", n)
+	}
+	if n := len(b.e.Feed()); n != 0 {
+		t.Errorf("%d annonce(s) après la remise à zéro", n)
+	}
+	if st := b.e.State(); st != (model.ScanState{Phase: model.PhaseIdle}) {
+		t.Errorf("état %+v", st)
+	}
+	if _, ok := b.e.Live("192.168.1.10"); ok {
+		t.Error("un appareil effacé est encore tenu pour présent")
+	}
+	if b.e.Refreshable("192.168.1.0/24") {
+		t.Error("une liste vide ne se met pas à jour sur place")
+	}
+
+	// Une liste rouverte de l'historique puis vidée ne garde pas sa marque :
+	// le scan suivant est un scan de cette session.
+	b.pass(false, arp("192.168.1.10", macA))
+	snap, err := b.st.LoadSnapshot(b.e.State().ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.e.LoadSnapshot(snap); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.e.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	b.pass(false, arp("192.168.1.10", macA))
+	if _, ok := b.e.Live("192.168.1.10"); !ok {
+		t.Error("appareil refusé après un nouveau scan")
+	}
+
+	// Pendant un scan, rien n'est vidé.
+	before := b.keys()
+	b.e.mu.Lock()
+	b.e.state.Running = true
+	b.e.mu.Unlock()
+	if err := b.e.Clear(); err == nil {
+		t.Error("remise à zéro acceptée pendant un scan")
+	}
+	if got := b.keys(); got != before || got == "" {
+		t.Errorf("la liste a changé pendant un scan : %q, avant %q", got, before)
+	}
+	b.e.mu.Lock()
+	b.e.state.Running = false
+	b.e.mu.Unlock()
+}
+
+// StopRescans ne rend la main qu'une fois les analyses en cours terminées :
+// après lui, plus rien ne recrée une fiche.
+func TestStopRescans(t *testing.T) {
+	b := newBench(t)
+	b.e.StopRescans() // rien en cours : retour immédiat
+
+	// 192.0.2.0/24 est réservé à la documentation : rien n'y répond.
+	b.pass(false, arp("192.0.2.10", macA))
+	finished := make(chan error, 1)
+	go func() { finished <- b.e.Rescan("192.0.2.10", true) }()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		b.e.mu.Lock()
+		n := len(b.e.rescans)
+		b.e.mu.Unlock()
+		if n == 1 {
+			break
+		}
+		select {
+		case err := <-finished:
+			// Sans réseau du tout, l'analyse peut finir avant d'être vue.
+			t.Skipf("analyse terminée avant d'avoir pu être interrompue : %v", err)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("l'analyse n'a jamais commencé")
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	stopped := make(chan struct{})
+	go func() { b.e.StopRescans(); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-time.After(30 * time.Second):
+		t.Fatal("StopRescans ne rend pas la main")
+	}
+	b.e.mu.Lock()
+	n := len(b.e.rescans)
+	b.e.mu.Unlock()
+	if n != 0 {
+		t.Errorf("StopRescans a rendu la main avant la fin de l'analyse (%d en cours)", n)
+	}
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("l'analyse interrompue ne se termine pas")
+	}
+	if err := b.e.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(b.e.Devices()); n != 0 {
+		t.Errorf("%d appareil(s) après la remise à zéro", n)
+	}
+}

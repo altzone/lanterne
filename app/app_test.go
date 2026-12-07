@@ -2,13 +2,21 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"go/version"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/altzone/lanterne/internal/crashlog"
+	"github.com/altzone/lanterne/internal/kb"
 	"github.com/altzone/lanterne/internal/model"
+	"github.com/altzone/lanterne/internal/store"
 )
 
 // fakePlatform enregistre ce que l'application demande à l'hôte graphique.
@@ -357,4 +365,244 @@ func TestVersionMatchesWailsConfig(t *testing.T) {
 	if cfg.Info.ProductVersion != Version {
 		t.Errorf("wails.json annonce %q, le code %q", cfg.Info.ProductVersion, Version)
 	}
+}
+
+// files liste tout ce que contient dir, dossiers compris.
+func files(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || path == dir {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, path)
+		out = append(out, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestResetData(t *testing.T) {
+	dir := t.TempDir()
+	p := &fakePlatform{}
+	a, err := New(p, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { Close(a); _ = kb.OpenLocal("") })
+
+	// Tout ce que l'application sait garder : réglages et mot de passe,
+	// appareil nommé, règle apprise, scan dans l'historique, liste affichée,
+	// erreur consignée, rapport de diagnostic, fichier signalé illisible.
+	s := a.GetSettings()
+	s.Language, s.Shares.User, s.Shares.Password = "en", "scan", "secret"
+	for i := 0; i < 2; i++ {
+		if _, err := a.SaveSettings(s); err != nil && !errors.Is(err, store.ErrSecretsNotSaved) {
+			t.Fatal(err)
+		}
+	}
+	if err := a.LoadDemo(); err != nil {
+		t.Fatal(err)
+	}
+	var named model.Device
+	for _, d := range a.GetDevices() {
+		if d.ID != "" && d.MACInfo != nil && d.MACInfo.Vendor != "" {
+			named = d
+			break
+		}
+	}
+	if named.ID == "" {
+		t.Fatal("aucun appareil de démonstration avec constructeur")
+	}
+	if err := a.SetDeviceMeta(named.ID, model.DeviceMeta{CustomName: "Mon NAS"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.LearnDeviceType(named.Key, kb.ScopeVendor, model.TypeIoT); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.store.SaveSnapshot(model.Snapshot{Summary: model.ScanSummary{ID: "ancien"}, Devices: a.GetDevices()}); err != nil {
+		t.Fatal(err)
+	}
+	crashlog.Report("essai", "erreur consignée", "pile")
+	a.mu.Lock()
+	a.lastDiag = "rapport de diagnostic"
+	a.dataProblems = []model.DataProblem{{File: "devices.json"}}
+	a.pings["192.168.1.1"] = func() {}
+	a.mu.Unlock()
+	a.monitor.mu.Lock()
+	a.monitor.state.Targets = "192.168.1.0/24"
+	a.monitor.state.Events = []model.MonitorEvent{{Kind: "new"}}
+	a.monitor.online["mac:AA"] = true
+	a.monitor.mu.Unlock()
+	if len(files(t, dir)) < 6 || len(a.GetHistory()) != 1 || len(a.GetKnowledge().Learned) != 1 {
+		t.Fatalf("préparation incomplète : %v", files(t, dir))
+	}
+
+	if err := a.ResetData(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := files(t, dir), []string{"scans"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("le dossier de données contient encore %v", got)
+	}
+	check := func(a *App, when string) {
+		t.Helper()
+		if got, want := a.GetSettings(), model.DefaultSettings(); got.Language != want.Language || got.Shares.User != "" || got.Shares.Password != "" || got.Shares.UseSession != want.Shares.UseSession {
+			t.Errorf("%s : réglages %+v", when, got.Shares)
+		}
+		if n := len(a.GetDevices()); n != 0 {
+			t.Errorf("%s : %d appareil(s) affiché(s)", when, n)
+		}
+		if n := len(a.GetFeed()); n != 0 {
+			t.Errorf("%s : %d annonce(s) dans le flux", when, n)
+		}
+		if n := len(a.GetHistory()); n != 0 {
+			t.Errorf("%s : %d scan(s) dans l'historique", when, n)
+		}
+		if n := len(a.GetKnowledge().Learned); n != 0 {
+			t.Errorf("%s : %d règle(s) apprise(s)", when, n)
+		}
+		if a.store.Meta(named.ID) != nil {
+			t.Errorf("%s : l'appareil nommé est encore connu", when)
+		}
+		caps := a.GetCapabilities()
+		if caps.Demo || len(caps.DataProblems) != 0 || caps.SecretsUnreadable {
+			t.Errorf("%s : état signalé %+v", when, caps)
+		}
+		if st := a.GetMonitorState(); st.Running || len(st.Events) != 0 || st.Targets != "" {
+			t.Errorf("%s : surveillance %+v", when, st)
+		}
+	}
+	check(a, "après la réinitialisation")
+	if st := a.GetScanState(); st.Phase != model.PhaseIdle || st.ID != "" {
+		t.Errorf("état du scan : %+v", st)
+	}
+	if rep := a.GetCrashReport(); rep.Text != "" || len(rep.Errors) != 0 {
+		t.Errorf("rapport d'erreurs : %+v", rep)
+	}
+	if _, err := a.SaveDiagnostics(); err == nil {
+		t.Error("un diagnostic effacé peut encore être enregistré")
+	}
+	a.mu.Lock()
+	pings := len(a.pings)
+	a.mu.Unlock()
+	if pings != 0 {
+		t.Errorf("%d ping(s) encore en cours", pings)
+	}
+	p.mu.Lock()
+	reset := p.events["scan:reset"]
+	p.mu.Unlock()
+	if reset < 2 { // la démonstration, puis la réinitialisation
+		t.Errorf("l'interface n'a pas été prévenue (%d)", reset)
+	}
+
+	// Rien ne revient au lancement suivant.
+	Close(a)
+	b, err := New(&fakePlatform{}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer Close(b)
+	check(b, "au lancement suivant")
+
+	// L'application réinitialisée sert comme une neuve.
+	s = b.GetSettings()
+	s.Language = "en"
+	if _, err := b.SaveSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.LoadDemo(); err != nil || len(b.GetDevices()) == 0 {
+		t.Errorf("démonstration après la réinitialisation : %v", err)
+	}
+	if err := b.ResetData(); err != nil {
+		t.Errorf("seconde réinitialisation : %v", err)
+	}
+}
+
+func TestSaveCrashReport(t *testing.T) {
+	a, p := newApp(t)
+	t.Cleanup(func() { _ = crashlog.Reset() })
+	_ = crashlog.Reset()
+	if path, err := a.SaveCrashReport(); err == nil || path != "" {
+		t.Errorf("rien à enregistrer : %q, %v", path, err)
+	}
+	if rep := a.GetCrashReport(); rep.Text != "" {
+		t.Errorf("résumé sans rien à dire : %q", rep.Text)
+	}
+
+	for i := 0; i < 8; i++ {
+		crashlog.Report("analyse d'un hôte", fmt.Sprintf("panique : cas %d", i), "goroutine 12 [running]:\nmain.main()\n\t/src/main.go:12 +0x1f")
+	}
+	a.mu.Lock()
+	a.lastDiag = "Diagnostic Lanterne\r\nARP : ok\r\n"
+	a.mu.Unlock()
+
+	path, err := a.SaveCrashReport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := path[strings.LastIndex(path, "/")+1:]
+	if !strings.HasPrefix(name, "lanterne-rapport-") || !strings.HasSuffix(name, ".txt") {
+		t.Errorf("nom du fichier : %q", name)
+	}
+	p.mu.Lock()
+	data := string(p.saved[name])
+	p.mu.Unlock()
+	// Marque d'ordre des octets et fins de ligne de Windows : le Bloc-notes
+	// affiche les accents et les lignes.
+	if !strings.HasPrefix(data, "\ufeff"+Banner()+"\r\n") {
+		t.Errorf("début du fichier : %q", data[:min(len(data), 80)])
+	}
+	if strings.Contains(strings.ReplaceAll(data, "\r\n", ""), "\n") || strings.Contains(data, "\r\r") {
+		t.Error("fins de ligne mélangées")
+	}
+	// Tout y est : chaque erreur avec sa pile, et le dernier diagnostic.
+	for i := 0; i < 8; i++ {
+		if !strings.Contains(data, fmt.Sprintf("panique : cas %d", i)) {
+			t.Errorf("erreur %d absente du rapport complet", i)
+		}
+	}
+	for _, want := range []string{"/src/main.go:12", "=== Dernier diagnostic ===", "ARP : ok"} {
+		if !strings.Contains(data, want) {
+			t.Errorf("%q absent du rapport complet", want)
+		}
+	}
+	// Le résumé, lui, reste court et commence par dire qui parle.
+	rep := a.GetCrashReport()
+	if !strings.HasPrefix(rep.Text, Banner()+"\n") || strings.Contains(rep.Text, "cas 0") || !strings.Contains(rep.Text, "cas 7") {
+		t.Errorf("résumé :\n%s", rep.Text)
+	}
+	if len(rep.Text) >= len(data) {
+		t.Errorf("le résumé (%d octets) n'est pas plus court que le rapport (%d)", len(rep.Text), len(data))
+	}
+}
+
+// Go 1.26.0 et 1.26.1 corrompent la mémoire sous Windows quand une réponse
+// UDP arrive pendant que la pile de la goroutine est déplacée : Lanterne
+// tombait au premier scan. Corrigé à partir de Go 1.26.2 ; cet essai empêche
+// de reconstruire avec une version fautive.
+func TestToolchainHasWindowsUDPFix(t *testing.T) {
+	v := runtime.Version()
+	if !version.IsValid(v) {
+		t.Skipf("version de Go non numérotée : %s", v)
+	}
+	if version.Compare(v, "go1.26.2") < 0 {
+		t.Fatalf("%s : il faut Go 1.26.2 ou plus récent (lecture UDP fautive sous Windows avant)", v)
+	}
+	data, err := os.ReadFile(filepath.Join("..", "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "go "); ok {
+			if version.Compare("go"+strings.TrimSpace(rest), "go1.26.2") < 0 {
+				t.Errorf("go.mod accepte Go %s : il doit exiger 1.26.2 au moins", rest)
+			}
+			return
+		}
+	}
+	t.Error("go.mod ne dit pas quelle version de Go il exige")
 }

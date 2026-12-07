@@ -89,6 +89,7 @@ export const api = {
   runDiagnostics: () => call<DiagReport>("RunDiagnostics"),
   saveDiagnostics: () => call<string>("SaveDiagnostics"),
   crashReport: () => call<CrashReport>("GetCrashReport"),
+  saveCrashReport: () => call<string>("SaveCrashReport"),
   dismissCrashReport: () => call<void>("DismissCrashReport"),
   reportClientError: (message: string, stack: string) => call<void>("ReportClientError", message, stack),
   knowledge: () => call<Knowledge>("GetKnowledge"),
@@ -128,4 +129,5 @@ export const api = {
   stopMonitor: () => call<MonitorState>("StopMonitor"),
   monitorState: () => call<MonitorState>("GetMonitorState"),
   loadDemo: () => call<void>("LoadDemo"),
+  resetData: () => call<void>("ResetData"),
 };

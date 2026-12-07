@@ -7,17 +7,22 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sync"
 	"syscall"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	winreg "golang.org/x/sys/windows/registry"
 )
 
-// Capture via Npcap, chargé dynamiquement (wpcap.dll) et seulement quand une
-// écoute de niveau 2 est demandée : aucune dépendance au démarrage, aucun
-// CGO. Si Npcap est absent ou incomplet, on le signale sans rien casser.
+// Capture via Npcap, chargé dynamiquement (wpcap.dll) : aucune dépendance au
+// démarrage, aucun CGO. Si Npcap est absent ou incomplet, on le signale sans
+// rien casser. La DLL est chargée dès que l'interface demande si la capture
+// est possible, et le reste : la décharger pendant qu'une lecture est en
+// cours planterait le programme. Conséquence : fermer Lanterne avant de
+// mettre Npcap à jour.
 //
 // Les structures ci-dessous reproduisent celles de libpcap pour Windows
 // 64 bits ; elles sont identiques sur amd64 et arm64.
@@ -72,6 +77,9 @@ var (
 	compileMu sync.Mutex // pcap_compile n'est pas réentrant sur les anciennes versions
 )
 
+// errNpcapMissing : aucune wpcap.dll aux emplacements où Npcap l'installe.
+var errNpcapMissing = errors.New("Npcap n'est pas installé")
+
 // loadNpcap charge wpcap.dll au premier besoin. Un échec n'est pas mémorisé :
 // Npcap peut être installé pendant que l'application tourne.
 func loadNpcap() (*npcap, error) {
@@ -84,13 +92,16 @@ func loadNpcap() (*npcap, error) {
 	if err != nil {
 		return nil, err
 	}
-	var lastErr error = errors.New("Npcap n'est pas installé")
+	lastErr := errNpcapMissing
 	// Npcap installe sa DLL dans System32\Npcap, et aussi dans System32 en
 	// mode « compatible WinPcap ». Chemins absolus uniquement, pour ne jamais
 	// charger une DLL posée ailleurs.
 	for _, path := range []string{sysDir + `\Npcap\wpcap.dll`, sysDir + `\wpcap.dll`} {
 		h, err := windows.LoadLibraryEx(path, 0, windows.LOAD_WITH_ALTERED_SEARCH_PATH)
 		if err != nil {
+			if e := loadError(path, err); e != nil {
+				lastErr = e
+			}
 			continue
 		}
 		lib := &npcap{dll: h}
@@ -130,6 +141,24 @@ func loadNpcap() (*npcap, error) {
 	return nil, lastErr
 }
 
+// loadError explique pourquoi wpcap.dll ne se charge pas. nil quand le
+// fichier n'existe simplement pas à cet endroit : ce n'est pas une panne.
+func loadError(path string, err error) error {
+	switch {
+	case errors.Is(err, windows.ERROR_FILE_NOT_FOUND), errors.Is(err, windows.ERROR_PATH_NOT_FOUND):
+		return nil
+	case errors.Is(err, windows.ERROR_BAD_EXE_FORMAT):
+		return fmt.Errorf("Npcap est installé pour un autre type de processeur que cette version de Lanterne (%s) : utilisez la version de Lanterne qui correspond à votre PC (x64 ou ARM64)", path)
+	case errors.Is(err, windows.ERROR_MOD_NOT_FOUND):
+		// Aussi rendu quand wpcap.dll est absente : on ne le dit que si elle est là.
+		if _, serr := os.Stat(path); serr != nil {
+			return nil
+		}
+		return fmt.Errorf("Npcap est incomplet (%s ne trouve pas Packet.dll) : réinstallez Npcap", path)
+	}
+	return fmt.Errorf("Npcap est installé mais ne se charge pas (%s : %v)", path, err)
+}
+
 // cString copie une chaîne C (terminée par un octet nul) appartenant à la DLL.
 func cString(p *byte, max int) string {
 	if p == nil {
@@ -158,10 +187,32 @@ func captureAvailable() (bool, string) {
 	if err != nil {
 		return false, err.Error()
 	}
+	if reason := adminOnlyBlocked(); reason != "" {
+		return false, reason
+	}
 	if lib.version != "" {
 		return true, lib.version
 	}
 	return true, "Npcap"
+}
+
+func captureState() string {
+	_, err := loadNpcap()
+	return stateOf(err, adminOnlyBlocked())
+}
+
+// stateOf traduit le résultat du chargement et le blocage éventuel en un
+// code Capture*.
+func stateOf(loadErr error, blocked string) string {
+	switch {
+	case errors.Is(loadErr, errNpcapMissing):
+		return CaptureMissing
+	case loadErr != nil:
+		return CaptureBroken
+	case blocked != "":
+		return CaptureAdminOnly
+	}
+	return CaptureOK
 }
 
 // findDevice retourne le nom Npcap (\Device\NPF_{GUID}) de l'interface qui
@@ -285,90 +336,153 @@ func (h *pcapHandle) next() (frame []byte, status int32) {
 	return frame, 1
 }
 
-// captureFrames capte les trames de l'interface de la session et les passe à
-// handle jusqu'à la fin de ctx.
-func captureFrames(ctx context.Context, s *session, filter string, handle func(frame []byte)) error {
+// captureFrames capte les trames de l'interface qui porte local et les passe
+// à handle jusqu'à la fin de ctx.
+//
+// Tout ce qui touche le pilote — recherche de l'interface, ouverture, filtre,
+// lecture — se fait dans une goroutine à part, qui ferme elle-même la
+// capture : si le pilote ne rend pas la main, l'appelant n'attend pas plus de
+// captureGrace après la fin de ctx.
+func captureFrames(ctx context.Context, local net.IP, filter string, handle func(frame []byte)) error {
+	if reason := adminOnlyBlocked(); reason != "" {
+		return errors.New(reason)
+	}
 	lib, err := loadNpcap()
 	if err != nil {
 		return err
 	}
-	dev, err := lib.findDevice(s.opts.LocalIP)
-	if err != nil {
-		return err
-	}
-	// Le mode promiscuité est nécessaire pour recevoir les trames LLDP/CDP
-	// (adresses de groupe) ; certaines cartes Wi-Fi le refusent.
-	h, err := lib.open(dev, true)
-	if err != nil {
-		if h, err = lib.open(dev, false); err != nil {
-			return err
-		}
-	}
-	r, _, _ := syscall.SyscallN(lib.datalink, h.ptr)
-	if int32(r) != dltEN10MB {
-		h.close()
-		return fmt.Errorf("type de lien %d non pris en charge (Ethernet attendu)", int32(r))
-	}
-	if filter != "" {
-		if err := h.setFilter(filter); err != nil {
-			h.close()
-			return err
-		}
-	}
-
-	// La boucle tourne dans sa propre goroutine et ferme elle-même la
-	// capture : si le pilote ne rend pas la main, la découverte ne reste pas
-	// bloquée pour autant.
 	// pcap_breakloop ne doit jamais chevaucher pcap_close : l'un écrit dans la
 	// structure que l'autre libère, et le plantage qui s'ensuit dans la DLL
-	// emporte tout le programme. Le verrou les ordonne ; closed interdit
-	// d'interrompre une capture déjà fermée.
-	var mu sync.Mutex
-	closed := false
-	ptr := h.ptr
+	// emporte tout le programme. Le verrou les ordonne ; open vaut 0 tant que
+	// la capture n'est pas ouverte et dès qu'elle est fermée.
+	c := &capture{lib: lib}
 	done := make(chan error, 1)
-	go func() {
-		defer func() {
-			mu.Lock()
-			closed = true
-			h.close()
-			mu.Unlock()
-		}()
-		defer func() {
-			if rec := recover(); rec != nil {
-				done <- fmt.Errorf("erreur interne : %v", rec)
-			}
-		}()
-		for ctx.Err() == nil {
-			frame, status := h.next()
-			switch {
-			case status == 1 && frame != nil:
-				if ctx.Err() == nil {
-					handle(frame)
-				}
-			case status == -2: // pcap_breakloop
-				done <- nil
-				return
-			case status < 0:
-				done <- h.lastError("pcap_next_ex")
-				return
-			}
-		}
-		done <- nil
-	}()
+	go func() { done <- c.run(ctx, local, filter, handle) }()
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		mu.Lock()
-		if !closed && lib.breakLoop != 0 {
-			syscall.SyscallN(lib.breakLoop, ptr)
-		}
-		mu.Unlock()
+		c.interrupt()
 		select {
 		case <-done:
-		case <-time.After(2 * time.Second):
+		case <-time.After(captureGrace):
 		}
 		return nil
 	}
+}
+
+// captureGrace : attente de la goroutine de capture après la fin du contexte.
+const captureGrace = 2 * time.Second
+
+// capture est une écoute en cours.
+type capture struct {
+	lib  *npcap
+	mu   sync.Mutex
+	open uintptr // pcap_t ouvert, sous mu
+}
+
+// interrupt fait rendre la main à la lecture en cours, s'il y en a une.
+func (c *capture) interrupt() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.open != 0 && c.lib.breakLoop != 0 {
+		syscall.SyscallN(c.lib.breakLoop, c.open)
+	}
+}
+
+func (c *capture) run(ctx context.Context, local net.IP, filter string, handle func(frame []byte)) (err error) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			err = fmt.Errorf("erreur interne : %v", rec)
+		}
+	}()
+	dev, err := c.lib.findDevice(local)
+	if err != nil {
+		return err
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	// Le mode promiscuité est nécessaire pour recevoir les trames LLDP/CDP
+	// (adresses de groupe) ; certaines cartes Wi-Fi le refusent.
+	h, err := c.lib.open(dev, true)
+	if err != nil {
+		if h, err = c.lib.open(dev, false); err != nil {
+			return err
+		}
+	}
+	c.mu.Lock()
+	c.open = h.ptr
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.open = 0
+		h.close()
+		c.mu.Unlock()
+	}()
+	r, _, _ := syscall.SyscallN(c.lib.datalink, h.ptr)
+	if int32(r) != dltEN10MB {
+		return fmt.Errorf("type de lien %d non pris en charge (Ethernet attendu)", int32(r))
+	}
+	if filter != "" {
+		if err := h.setFilter(filter); err != nil {
+			return err
+		}
+	}
+	noteCapture(nil) // la carte est ouverte : l'écoute fonctionne
+	for ctx.Err() == nil {
+		frame, status := h.next()
+		switch {
+		case status == 1 && frame != nil:
+			if ctx.Err() == nil {
+				handle(frame)
+			}
+		case status == -2: // pcap_breakloop
+			return nil
+		case status < 0:
+			return h.lastError("pcap_next_ex")
+		}
+	}
+	return nil
+}
+
+// adminOnlyBlocked rend une explication quand Npcap a été installé avec
+// l'option « réservé aux administrateurs » et que Lanterne ne l'est pas.
+// Ouvrir une carte lancerait alors NpcapHelper par une invite UAC que rien
+// n'annonce, et bloquerait le scan jusqu'à la réponse : on n'essaie pas.
+func adminOnlyBlocked() string {
+	return adminOnlyReason(npcapAdminOnly(), windows.GetCurrentProcessToken().IsElevated())
+}
+
+func adminOnlyReason(adminOnly, elevated bool) string {
+	if !adminOnly || elevated {
+		return ""
+	}
+	return "Npcap est réservé aux administrateurs (option choisie à son installation) : lancez Lanterne en tant qu'administrateur pour écouter LLDP, CDP et ARP"
+}
+
+// npcapAdminOnly lit l'option dans le registre : dans les paramètres du
+// pilote, où Packet.dll la lit, et dans la clé de l'installeur (programme
+// 32 bits, d'où la vue 32 bits du registre).
+func npcapAdminOnly() bool {
+	keys := []struct {
+		path string
+		view uint32
+	}{
+		{`SYSTEM\CurrentControlSet\Services\npcap\Parameters`, 0},
+		{`SOFTWARE\Npcap`, winreg.WOW64_32KEY},
+		{`SOFTWARE\Npcap`, winreg.WOW64_64KEY},
+	}
+	for _, key := range keys {
+		k, err := winreg.OpenKey(winreg.LOCAL_MACHINE, key.path, winreg.QUERY_VALUE|key.view)
+		if err != nil {
+			continue
+		}
+		v, _, err := k.GetIntegerValue("AdminOnly")
+		k.Close()
+		if err == nil && v == 1 {
+			return true
+		}
+	}
+	return false
 }

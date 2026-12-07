@@ -249,6 +249,7 @@ type Capabilities struct {
 	NmapVersion    string `json:"nmapVersion,omitempty"`
 	Capture        bool   `json:"capture"` // Npcap présent
 	CaptureDetail  string `json:"captureDetail,omitempty"`
+	CaptureState   string `json:"captureState,omitempty"` // code discovery.Capture*
 	OUIEntries     int    `json:"ouiEntries"`
 	ConfigDir      string `json:"configDir,omitempty"`
 	Demo           bool   `json:"demo,omitempty"` // données de démonstration

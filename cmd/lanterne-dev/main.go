@@ -206,7 +206,7 @@ func main() {
 	if crashDir == "" {
 		crashDir = store.DefaultDir()
 	}
-	crashlog.Init(crashDir)
+	crashlog.Init(crashDir, app.Banner())
 	application, err := app.New(b, *data)
 	if err != nil {
 		log.Fatal(err)

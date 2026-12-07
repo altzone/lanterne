@@ -172,3 +172,76 @@ func TestRead(t *testing.T) {
 		t.Errorf("fichier supprimé : %v, %q", out, got)
 	}
 }
+
+func TestRemove(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "donnees.json")
+	// Absent : rien à faire, pas d'erreur.
+	if err := Remove(path); err != nil {
+		t.Fatalf("fichier absent : %v", err)
+	}
+	other := filepath.Join(dir, "autre.json")
+	for _, p := range []string{path, path + BackupSuffix, path + CorruptSuffix, path + tmpSuffix, path + BackupSuffix + tmpSuffix, other} {
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "autre.json" {
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Errorf("reste %v, seul autre.json devait rester", names)
+	}
+}
+
+func TestRemoveRetries(t *testing.T) {
+	prevUnlink, prevDelays := unlink, retryDelays
+	t.Cleanup(func() { unlink, retryDelays = prevUnlink, prevDelays })
+	retryDelays = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	path := filepath.Join(t.TempDir(), "donnees.json")
+	write := func(p string) {
+		t.Helper()
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Tenu un instant par un autre programme : réessayé.
+	write(path)
+	failures := 2
+	unlink = func(p string) error {
+		if p == path && failures > 0 {
+			failures--
+			return errors.New("fichier utilisé par un autre processus")
+		}
+		return os.Remove(p)
+	}
+	if err := Remove(path); err != nil {
+		t.Fatalf("effacement abandonné malgré les nouvelles tentatives : %v", err)
+	}
+	if exists(path) {
+		t.Error("le fichier est resté")
+	}
+
+	// Tenu durablement : l'erreur remonte, et le reste est effacé quand même.
+	write(path)
+	write(path + BackupSuffix)
+	failures = 100
+	if err := Remove(path); err == nil {
+		t.Error("l'échec de l'effacement n'est pas rapporté")
+	}
+	if !exists(path) {
+		t.Error("le fichier tenu a disparu ?")
+	}
+	if exists(path + BackupSuffix) {
+		t.Error("la copie de secours devait être effacée malgré l'échec sur le fichier")
+	}
+}

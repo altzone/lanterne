@@ -344,3 +344,52 @@ func TestFingerprintIsAnonymous(t *testing.T) {
 		t.Errorf("préfixe d'une adresse privée divulgué :\n%s", text)
 	}
 }
+
+func TestResetLocal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "connaissances.json")
+	OpenLocal(path)
+	t.Cleanup(func() { _ = OpenLocal("") })
+	for _, vendor := range []string{"Acme Widgets Co., Ltd.", "Globex Corporation"} {
+		if _, err := Learn(ScopeVendor, vendor, "", model.TypeIoT); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(path + safefile.BackupSuffix); err != nil {
+		t.Fatalf("pas de copie de secours après deux écritures : %v", err)
+	}
+	d := &model.Device{MACInfo: &model.MACInfo{Kind: model.MACUniversal, Vendor: "Acme Widgets Co., Ltd."}}
+	if len(Lookup(d, "")) != 1 {
+		t.Fatal("règle apprise non appliquée")
+	}
+
+	if err := ResetLocal(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(LocalRules()); n != 0 {
+		t.Errorf("%d règle(s) après la remise à zéro", n)
+	}
+	if hints := Lookup(d, ""); len(hints) != 0 {
+		t.Errorf("une règle effacée s'applique encore : %+v", hints)
+	}
+	for _, p := range []string{path, path + safefile.BackupSuffix} {
+		if _, err := os.Stat(p); err == nil {
+			t.Errorf("%s est resté", filepath.Base(p))
+		}
+	}
+	// Rien ne revient au lancement suivant, et on peut réapprendre.
+	if out := OpenLocal(path); out != safefile.Missing {
+		t.Errorf("relecture après la remise à zéro : %v", out)
+	}
+	if _, err := Learn(ScopeModel, "MSS310", "", model.TypeIoT); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(LocalRules()); n != 1 {
+		t.Errorf("%d règle(s) après réapprentissage", n)
+	}
+
+	// Sans fichier (règles en mémoire seulement) : pas d'erreur.
+	OpenLocal("")
+	if err := ResetLocal(); err != nil {
+		t.Errorf("sans fichier : %v", err)
+	}
+}

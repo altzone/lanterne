@@ -625,3 +625,107 @@ func TestSaveSnapshotKeepsManualScans(t *testing.T) {
 		t.Errorf("le scan « manuel » figure %d fois", n)
 	}
 }
+
+// tree liste tout ce que contient dir, dossiers compris.
+func tree(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || path == dir {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, path)
+		out = append(out, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestReset(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := s.Settings()
+	settings.Language, settings.Shares.User, settings.Shares.Password = "en", "scan", "secret"
+	for i := 0; i < 2; i++ { // deux écritures : une copie de secours existe
+		if _, err := s.SaveSettings(settings); err != nil && !errors.Is(err, ErrSecretsNotSaved) {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"mac:AA", "mac:BB"} {
+		if err := s.SetMeta(id, model.DeviceMeta{CustomName: "Imprimante"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one := []model.Device{{Key: "192.168.1.10", IP: "192.168.1.10"}}
+	for _, id := range []string{"premier", "second"} {
+		if err := s.SaveSnapshot(model.Snapshot{Summary: model.ScanSummary{ID: id}, Devices: one}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Ce qu'un fichier abîmé ou une écriture interrompue ont pu laisser.
+	for _, name := range []string{"settings.json" + safefile.CorruptSuffix, "devices.json.tmp", "scans/index.json" + safefile.CorruptSuffix} {
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte("{"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Ce qui n'est pas au magasin n'est pas à lui d'effacer.
+	if err := os.WriteFile(filepath.Join(dir, "crash.log"), []byte("# en-tête\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if len(tree(t, dir)) < 10 {
+		t.Fatalf("préparation incomplète : %v", tree(t, dir))
+	}
+
+	if err := s.Reset(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := tree(t, dir), []string{"crash.log", "scans"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("reste %v, attendu %v", got, want)
+	}
+	check := func(s *Store, when string) {
+		t.Helper()
+		if got, want := s.Settings(), normalize(model.DefaultSettings()); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s : réglages %+v", when, got)
+		}
+		if s.Meta("mac:AA") != nil || s.Meta("mac:BB") != nil {
+			t.Errorf("%s : des appareils sont encore connus", when)
+		}
+		if n := len(s.Scans()); n != 0 {
+			t.Errorf("%s : %d scan(s) dans l'historique", when, n)
+		}
+		if _, err := s.LoadSnapshot("premier"); err == nil {
+			t.Errorf("%s : un scan effacé se rouvre", when)
+		}
+		if len(s.Problems()) != 0 || s.UnreadableSecrets() {
+			t.Errorf("%s : problèmes signalés %+v", when, s.Problems())
+		}
+	}
+	check(s, "après la remise à zéro")
+
+	// Rien ne revient au lancement suivant.
+	again, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(again, "au lancement suivant")
+
+	// Le magasin remis à zéro sert comme un neuf.
+	if err := s.SetMeta("mac:CC", model.DeviceMeta{CustomName: "Routeur"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveSnapshot(model.Snapshot{Summary: model.ScanSummary{ID: "troisieme"}, Devices: one}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(s.Scans()); n != 1 {
+		t.Errorf("%d scan(s) après un nouvel enregistrement", n)
+	}
+	if _, err := s.LoadSnapshot("troisieme"); err != nil {
+		t.Errorf("scan enregistré après la remise à zéro illisible : %v", err)
+	}
+}

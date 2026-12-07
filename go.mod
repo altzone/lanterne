@@ -1,6 +1,6 @@
 module github.com/altzone/lanterne
 
-go 1.26.0
+go 1.26.11
 
 require (
 	github.com/gosnmp/gosnmp v1.47.0

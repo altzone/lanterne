@@ -179,7 +179,7 @@ func runStep(ctx context.Context, s step, st *state) Check {
 // --- Vérifications ---
 
 func checkSystem(context.Context, *state) (string, string) {
-	return Info, fmt.Sprintf("%s ; %s/%s ; %d processeurs", systemInfo(), runtime.GOOS, runtime.GOARCH, runtime.NumCPU())
+	return Info, fmt.Sprintf("%s ; %s/%s ; %s ; %d processeurs", systemInfo(), runtime.GOOS, runtime.GOARCH, runtime.Version(), runtime.NumCPU())
 }
 
 func checkNetwork(_ context.Context, st *state) (string, string) {
@@ -507,12 +507,19 @@ func (st *state) net0IP() string {
 	return st.net.IP
 }
 
-func checkCapture(context.Context, *state) (string, string) {
+func checkCapture(ctx context.Context, st *state) (string, string) {
 	ok, detail := discovery.CaptureAvailable()
 	if !ok {
-		return Info, "capture indisponible (LLDP et CDP ne seront pas écoutés) : " + clip(detail, 140)
+		return Info, "capture indisponible (LLDP et CDP ne seront pas écoutés) : " + clip(detail, 200)
 	}
-	return OK, clip(detail, 140)
+	// La bibliothèque est là ; reste à savoir si la carte se laisse ouvrir.
+	err := discovery.CaptureProbe(ctx, net.ParseIP(st.net0IP()))
+	if err != nil {
+		_, detail = discovery.CaptureAvailable() // porte la raison de l'échec
+		return Warn, clip(detail, 300)
+	}
+	_, detail = discovery.CaptureAvailable()
+	return OK, clip(detail, 140) + " ; ouverture de la carte réussie"
 }
 
 func checkGateway(ctx context.Context, st *state) (string, string) {

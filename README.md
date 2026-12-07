@@ -49,7 +49,7 @@ L'exécutable n'est pas signé : au premier lancement, Windows peut afficher « 
 
 Compléments facultatifs :
 
-- **[Npcap](https://npcap.com/)** : permet d'écouter LLDP et CDP directement sur le câble, pour connaître le switch et le port sur lesquels le poste est branché.
+- **[Npcap](https://npcap.com/)** : permet d'écouter LLDP et CDP directement sur le câble, pour connaître le switch et le port sur lesquels le poste est branché. Si Npcap a été installé avec l'option « réservé aux administrateurs », Lanterne ne s'en sert que lancé en administrateur et le dit dans Réglages → Outils ; il ne demande jamais d'élévation de lui-même. Fermez Lanterne avant de mettre Npcap à jour.
 - **[Nmap](https://nmap.org/)** : empreinte du système d'exploitation dans le profil approfondi.
 
 ## Si quelque chose ne marche pas
@@ -64,7 +64,12 @@ Lanterne-amd64.exe --diag
 
 Le rapport ne contient ni nom de poste, ni nom de compte, ni adresse IP publique ; les adresses MAC y sont réduites à leur préfixe constructeur.
 
-Si Lanterne se ferme tout seul, la cause est écrite dans un journal (`crash.log`, dans le dossier de données). Au lancement suivant, un bandeau propose de copier ce rapport ; il reste disponible dans Réglages → Diagnostic.
+Si Lanterne se ferme tout seul, la cause est écrite dans un journal (`crash.log`, dans le dossier de données). Au lancement suivant, un bandeau propose deux choses :
+
+- **Copier le résumé** : quelques lignes à coller dans un message — la version de Lanterne et de Go, la cause de l'arrêt et la suite d'appels fautive ;
+- **Enregistrer le rapport complet** : un fichier texte avec la trace entière (elle fait couramment plusieurs milliers de lignes), les erreurs internes rattrapées et le dernier diagnostic.
+
+Le résumé figure aussi dans le rapport de diagnostic.
 
 ## Comment un appareil est reconnu d'un scan à l'autre
 
@@ -85,7 +90,7 @@ Tout est dans le dossier de données (Réglages → Données en affiche l'emplac
 
 - Chaque fichier est remplacé d'un bloc, après avoir été écrit entièrement à côté : une coupure de courant ne laisse pas un fichier à moitié écrit. La version précédente est gardée sous le même nom suivi de `.bak`.
 - Un fichier illisible au lancement n'est jamais écrasé : il est mis de côté (`.corrompu`), la version précédente est reprise si elle existe, et Lanterne le dit au lancement et dans Réglages → Données.
-- Pour repartir de zéro, fermez Lanterne et supprimez le fichier voulu, ou tout le dossier.
+- Pour repartir de zéro : Réglages → Données → **Réinitialiser toutes les données**. Après confirmation, Lanterne arrête ce qui tourne (scan, surveillance, écoute), efface les réglages et les mots de passe enregistrés, les appareils connus, l'historique, les règles apprises, les journaux d'erreurs, avec leurs copies `.bak` et `.corrompu`, puis se recharge comme à un premier lancement. Les fichiers que vous avez exportés ne sont pas touchés. Il ne reste dans le dossier que `crash.log` (une ligne d'en-tête tant que rien ne tombe) et `webview/`, le cache du composant d'affichage de Windows, qui ne contient rien de vos scans ; pour les retirer aussi, fermez Lanterne et supprimez le dossier.
 
 ## Ce que Lanterne envoie sur le réseau
 
@@ -111,7 +116,10 @@ N'utilisez Lanterne que sur des réseaux que vous administrez ou pour lesquels v
 
 ## Compiler depuis les sources
 
-Outils : [Go](https://go.dev/dl/) 1.26 ou plus récent, [Node.js](https://nodejs.org/) 20 ou plus récent, et l'outil Wails :
+Outils : [Go](https://go.dev/dl/), [Node.js](https://nodejs.org/) 20 ou plus récent, et l'outil Wails. `go.mod` exige Go 1.26.11 : une installation de Go plus ancienne télécharge d'elle-même cette version à la première compilation.
+
+> Ne redescendez pas cette exigence sous 1.26.2. Go 1.26.0 et 1.26.1 corrompent la mémoire sous Windows quand une réponse UDP arrive au mauvais moment : Lanterne tombait au premier scan (`0xc0000005` dans `internal/poll`). Un test (`TestToolchainHasWindowsUDPFix`) refuse une version fautive.
+
 
 ```bash
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
@@ -206,4 +214,6 @@ If something does not work, run the built-in diagnostics (Settings → Diagnosti
 
 Device types rely on an embedded knowledge base (MAC vendors, factory host names, banner fingerprints from Rapid7 Recog, discovery tables from Home Assistant). It is plain data you can correct, and a type fixed by hand can be applied to a whole vendor or model: see [docs/connaissances.md](docs/connaissances.md) (in French).
 
-Build with `wails build -platform windows/amd64,windows/arm64`; run the tests with `go test ./...`.
+To start over, use Settings → Data → *Reset all data*: it erases settings and saved passwords, known devices, history, learned rules and error logs.
+
+Build with `wails build -platform windows/amd64,windows/arm64`; run the tests with `go test ./...`. Go 1.26.2 or later is required (`go.mod` pins 1.26.11): Go 1.26.0 and 1.26.1 corrupt memory on Windows during UDP reads, which crashed Lanterne on the first scan.

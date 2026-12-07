@@ -600,6 +600,8 @@ export interface Capabilities {
   nmapVersion?: string;
   capture: boolean;
   captureDetail?: string;
+  /** État de Npcap : présent et utilisable, absent, réservé aux administrateurs, en panne. */
+  captureState?: "ok" | "missing" | "adminonly" | "broken" | "failing";
   ouiEntries: number;
   configDir?: string;
   /** Des mots de passe enregistrés n'ont pas pu être relus par Windows. */

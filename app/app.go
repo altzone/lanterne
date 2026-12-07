@@ -24,6 +24,7 @@ import (
 	"github.com/altzone/lanterne/internal/engine"
 	"github.com/altzone/lanterne/internal/export"
 	"github.com/altzone/lanterne/internal/hostdisc"
+	"github.com/altzone/lanterne/internal/kb"
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/netinfo"
 	"github.com/altzone/lanterne/internal/nmap"
@@ -36,7 +37,14 @@ import (
 )
 
 // Version de l'application (remplacée à la compilation par -ldflags).
-var Version = "0.1.0"
+var Version = "1.0.0"
+
+// Banner décrit le programme qui tourne : version, système, processeur et
+// version de Go. Il figure en tête des rapports, où chacun de ces éléments
+// peut expliquer une panne.
+func Banner() string {
+	return fmt.Sprintf("Lanterne %s — %s/%s — %s", Version, runtime.GOOS, runtime.GOARCH, runtime.Version())
+}
 
 // Platform regroupe ce qui dépend de l'hôte graphique.
 type Platform interface {
@@ -116,14 +124,17 @@ func (a *App) GetCapabilities() model.Capabilities {
 		ProtocolsCount: len(discovery.Protocols()),
 		Secrets:        secret.Available(), ShareSession: shares.SessionAvailable(),
 		SecretsUnreadable: a.store.UnreadableSecrets(),
-		DataProblems:      a.dataProblems,
 	}
+	a.mu.Lock()
+	c.DataProblems = a.dataProblems
+	a.mu.Unlock()
 	c.Hostname, _ = os.Hostname()
 	settings := a.store.Settings()
 	if path, version, ok := nmap.Find(settings.Nmap.Path); ok {
 		c.NmapPath, c.NmapVersion = path, version
 	}
 	c.Capture, c.CaptureDetail = discovery.CaptureAvailable()
+	c.CaptureState = discovery.CaptureState()
 	return c
 }
 
@@ -149,6 +160,46 @@ func (a *App) GetSettings() model.Settings {
 // SaveSettings enregistre les réglages (valeurs hors bornes corrigées).
 func (a *App) SaveSettings(s model.Settings) (model.Settings, error) {
 	return a.store.SaveSettings(s)
+}
+
+// ResetData efface tout ce que Lanterne a enregistré sur ce poste et remet
+// l'application dans l'état d'un premier lancement : réglages et mots de
+// passe des partages, appareils connus (noms, notes, types), historique des
+// scans, règles apprises, journaux d'erreurs. Tout ce qui tourne — scan,
+// surveillance, écoute, pings — est d'abord arrêté.
+//
+// Une erreur signale un fichier qui n'a pas pu être effacé ; tout le reste
+// l'a été, et l'application est déjà repartie de zéro.
+func (a *App) ResetData() error {
+	a.monitor.reset()
+	a.engine.StopListen()
+	a.engine.Stop()
+	a.engine.StopRescans()
+	a.mu.Lock()
+	for ip, cancel := range a.pings {
+		cancel()
+		delete(a.pings, ip)
+	}
+	a.mu.Unlock()
+	if err := a.engine.Clear(); err != nil {
+		return err
+	}
+	a.demo.Store(false)
+	a.mu.Lock()
+	a.lastDiag = ""
+	a.dataProblems = nil
+	a.mu.Unlock()
+
+	var failed error
+	for _, err := range []error{a.store.Reset(), kb.ResetLocal(), crashlog.Reset()} {
+		if err != nil && failed == nil {
+			failed = err
+		}
+	}
+	if failed != nil {
+		return fmt.Errorf("certaines données n'ont pas pu être effacées : %w", failed)
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------

@@ -69,6 +69,8 @@ type Engine struct {
 	done   chan struct{}
 
 	listenCancel context.CancelFunc
+	// rescans : analyses d'un seul appareil en cours (Rescan).
+	rescans map[*rescanRun]struct{}
 
 	// OnFinish, si non nil, est appelé à la fin de chaque scan terminé
 	// normalement (utilisé par la surveillance).
@@ -84,7 +86,31 @@ func New(emit Emitter, st *store.Store) *Engine {
 		linkMAC: map[string]string{},
 		dirty:   map[string]struct{}{},
 		feedKey: map[string]struct{}{},
+		rescans: map[*rescanRun]struct{}{},
 		state:   model.ScanState{Phase: model.PhaseIdle},
+	}
+}
+
+// rescanRun suit une analyse d'un seul appareil, pour pouvoir l'interrompre.
+type rescanRun struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// StopRescans interrompt les analyses d'un seul appareil en cours et attend
+// qu'elles aient rendu la main.
+func (e *Engine) StopRescans() {
+	e.mu.Lock()
+	runs := make([]*rescanRun, 0, len(e.rescans))
+	for r := range e.rescans {
+		runs = append(runs, r)
+	}
+	e.mu.Unlock()
+	for _, r := range runs {
+		r.cancel()
+	}
+	for _, r := range runs {
+		<-r.done
 	}
 }
 
@@ -1041,6 +1067,16 @@ func (e *Engine) Rescan(key string, deep bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 	sc.ctx = ctx
+	run := &rescanRun{cancel: cancel, done: make(chan struct{})}
+	e.mu.Lock()
+	e.rescans[run] = struct{}{}
+	e.mu.Unlock()
+	defer func() {
+		e.mu.Lock()
+		delete(e.rescans, run)
+		e.mu.Unlock()
+		close(run.done)
+	}()
 	// La fiche est republiée pendant l'analyse.
 	stop := make(chan struct{})
 	go func() {
@@ -1135,6 +1171,29 @@ func (e *Engine) Remove(key string) {
 	delete(e.devices, key)
 	delete(e.linkMAC, key)
 	e.mu.Unlock()
+}
+
+// Clear vide la liste affichée, le flux et l'avancement : l'état d'un
+// premier lancement. Refusé pendant un scan.
+func (e *Engine) Clear() error {
+	e.mu.Lock()
+	if e.state.Running {
+		e.mu.Unlock()
+		return errors.New("un scan est en cours")
+	}
+	e.devices = map[string]*model.Device{}
+	e.linkMAC = map[string]string{}
+	e.loaded = false
+	e.dirty = map[string]struct{}{}
+	e.feed, e.feedNew = nil, nil
+	e.feedKey = map[string]struct{}{}
+	e.state = model.ScanState{Phase: model.PhaseIdle}
+	state := e.state
+	e.mu.Unlock()
+	e.emit.Emit(EventReset, state)
+	e.emit.Emit(EventFeed, []model.FeedItem{})
+	e.emit.Emit(EventState, state)
+	return nil
 }
 
 // LoadSnapshot remplace la liste affichée par un scan de l'historique.

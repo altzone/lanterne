@@ -212,6 +212,18 @@ func (m *monitor) stop() {
 	}
 }
 
+// reset arrête la surveillance et oublie ce qu'elle a observé.
+func (m *monitor) reset() {
+	m.stop()
+	m.mu.Lock()
+	m.state = model.MonitorState{}
+	m.cfg = model.MonitorSettings{}
+	m.online = map[string]bool{}
+	m.first = false
+	m.mu.Unlock()
+	m.publish()
+}
+
 func (m *monitor) publish() {
 	m.app.platform.Emit("monitor:state", m.snapshot())
 }
