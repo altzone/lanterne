@@ -1,0 +1,569 @@
+// Package store persiste les réglages, le registre des appareils connus et
+// l'historique des scans dans le dossier de configuration de l'utilisateur
+// (fichiers JSON, sans base de données).
+package store
+
+import (
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/altzone/lanterne/internal/model"
+	"github.com/altzone/lanterne/internal/secret"
+)
+
+// Known est un appareil déjà rencontré.
+type Known struct {
+	ID        string            `json:"id"`
+	Network   string            `json:"network"` // réseau où il a été vu en dernier
+	FirstSeen time.Time         `json:"firstSeen"`
+	LastSeen  time.Time         `json:"lastSeen"`
+	Meta      *model.DeviceMeta `json:"meta,omitempty"`
+	Last      *model.Device     `json:"last,omitempty"` // dernière fiche connue
+}
+
+// Store est le point d'accès unique aux données persistées.
+type Store struct {
+	dir string
+
+	mu       sync.Mutex
+	settings model.Settings
+	known    map[string]*Known
+	scans    []model.ScanSummary
+}
+
+// DefaultDir retourne le dossier de données de l'application.
+func DefaultDir() string {
+	base, err := os.UserConfigDir()
+	if err != nil || base == "" {
+		base = os.TempDir()
+	}
+	return filepath.Join(base, "Lanterne")
+}
+
+// Open charge (ou crée) le dossier de données.
+func Open(dir string) (*Store, error) {
+	if dir == "" {
+		dir = DefaultDir()
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "scans"), 0o700); err != nil {
+		return nil, err
+	}
+	s := &Store{dir: dir, settings: model.DefaultSettings(), known: map[string]*Known{}}
+	// Les fichiers absents ou illisibles laissent les valeurs par défaut :
+	// un fichier corrompu ne doit jamais empêcher l'application de démarrer.
+	_ = readJSON(filepath.Join(dir, "settings.json"), &s.settings)
+	s.settings = normalize(secrets(s.settings, secret.Open))
+	var list []*Known
+	if readJSON(filepath.Join(dir, "devices.json"), &list) == nil {
+		for _, k := range list {
+			if k != nil && k.ID != "" {
+				s.known[k.ID] = k
+			}
+		}
+	}
+	_ = readJSON(filepath.Join(dir, "scans", "index.json"), &s.scans)
+	return s, nil
+}
+
+// Dir retourne le dossier de données.
+func (s *Store) Dir() string { return s.dir }
+
+// normalize remet des valeurs saines là où un réglage est absent ou absurde.
+func normalize(in model.Settings) model.Settings {
+	d := model.DefaultSettings()
+	if in.Language == "" {
+		in.Language = d.Language
+	}
+	if in.Theme == "" {
+		in.Theme = d.Theme
+	}
+	switch in.Profile {
+	case model.ProfileQuick, model.ProfileStandard, model.ProfileDeep:
+	default:
+		in.Profile = d.Profile
+	}
+	if in.PingTimeoutMs < 100 || in.PingTimeoutMs > 10000 {
+		in.PingTimeoutMs = d.PingTimeoutMs
+	}
+	if in.ConnectTimeoutMs < 100 || in.ConnectTimeoutMs > 15000 {
+		in.ConnectTimeoutMs = d.ConnectTimeoutMs
+	}
+	if in.HostConcurrency < 1 || in.HostConcurrency > 128 {
+		in.HostConcurrency = d.HostConcurrency
+	}
+	if in.Discovery.DurationSec < 2 || in.Discovery.DurationSec > 60 {
+		in.Discovery.DurationSec = d.Discovery.DurationSec
+	}
+	if in.SNMP.Port <= 0 || in.SNMP.Port > 65535 {
+		in.SNMP.Port = d.SNMP.Port
+	}
+	if in.SNMP.TimeoutMs < 200 || in.SNMP.TimeoutMs > 20000 {
+		in.SNMP.TimeoutMs = d.SNMP.TimeoutMs
+	}
+	if in.SNMP.Retries < 0 || in.SNMP.Retries > 5 {
+		in.SNMP.Retries = d.SNMP.Retries
+	}
+	if in.TLS.ExpiryDays <= 0 {
+		in.TLS.ExpiryDays = d.TLS.ExpiryDays
+	}
+	if in.Monitor.IntervalMin < 1 {
+		in.Monitor.IntervalMin = d.Monitor.IntervalMin
+	}
+	if in.HistoryKeep < 1 || in.HistoryKeep > 1000 {
+		in.HistoryKeep = d.HistoryKeep
+	}
+	var comms []string
+	seen := map[string]bool{}
+	for _, c := range in.SNMP.Communities {
+		c = strings.TrimSpace(c)
+		if c != "" && !seen[c] {
+			seen[c] = true
+			comms = append(comms, c)
+		}
+	}
+	in.SNMP.Communities = comms
+	return in
+}
+
+// Settings retourne les réglages courants.
+func (s *Store) Settings() model.Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.settings
+}
+
+// SaveSettings valide et enregistre les réglages.
+func (s *Store) SaveSettings(in model.Settings) (model.Settings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.settings = normalize(in)
+	return s.settings, writeJSON(filepath.Join(s.dir, "settings.json"), secrets(s.settings, secret.Seal))
+}
+
+// secrets retourne une copie des réglages dont les mots de passe sont passés
+// par f : chiffrés avant l'écriture, déchiffrés après la lecture.
+func secrets(in model.Settings, f func(string) string) model.Settings {
+	in.Shares.Password = f(in.Shares.Password)
+	if len(in.SNMP.V3) > 0 {
+		v3 := make([]model.SNMPv3Cred, len(in.SNMP.V3))
+		for i, c := range in.SNMP.V3 {
+			c.AuthPass, c.PrivPass = f(c.AuthPass), f(c.PrivPass)
+			v3[i] = c
+		}
+		in.SNMP.V3 = v3
+	}
+	return in
+}
+
+// Meta retourne les données saisies par l'utilisateur pour un appareil.
+func (s *Store) Meta(id string) *model.DeviceMeta {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if k := s.known[id]; k != nil && k.Meta != nil {
+		cp := *k.Meta
+		return &cp
+	}
+	return nil
+}
+
+// SetMeta enregistre les données saisies pour un appareil.
+func (s *Store) SetMeta(id string, meta model.DeviceMeta) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := s.known[id]
+	if k == nil {
+		k = &Known{ID: id, FirstSeen: time.Now(), LastSeen: time.Now()}
+		s.known[id] = k
+	}
+	if meta.CustomName == "" && meta.Notes == "" && meta.TypeOverride == "" && len(meta.Tags) == 0 && !meta.Trusted {
+		k.Meta = nil
+	} else {
+		k.Meta = &meta
+	}
+	return s.saveKnown()
+}
+
+// Forget oublie un appareil (il redeviendra « nouveau » s'il réapparaît).
+func (s *Store) Forget(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.known, id)
+	return s.saveKnown()
+}
+
+func (s *Store) saveKnown() error {
+	list := make([]*Known, 0, len(s.known))
+	for _, k := range s.known {
+		list = append(list, k)
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+	return writeJSON(filepath.Join(s.dir, "devices.json"), list)
+}
+
+// goneRetention : au-delà, un appareil absent n'est plus listé comme disparu.
+const goneRetention = 30 * 24 * time.Hour
+
+// Reconcile confronte les appareils vus pendant un scan au registre : fixe
+// FirstSeen, Status et Changes de chacun, met le registre à jour, et retourne
+// les appareils connus de ce réseau qui n'ont pas été revus.
+func (s *Store) Reconcile(network string, startedAt time.Time, devices []*model.Device) []model.Device {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	// Premier scan d'un réseau : tout y est forcément inédit. Ce scan sert de
+	// référence, rien n'y est signalé comme « nouveau ».
+	baseline := true
+	for _, k := range s.known {
+		if k.Network == network {
+			baseline = false
+			break
+		}
+	}
+	seen := map[string]bool{}
+	for _, d := range devices {
+		if d.ID == "" {
+			continue
+		}
+		seen[d.ID] = true
+		k := s.known[d.ID]
+		// Un appareil d'abord connu par son IP seule puis par sa MAC garde
+		// son ancienneté.
+		if k == nil && strings.HasPrefix(d.ID, "mac:") {
+			if old := s.known["ip:"+d.IP]; old != nil && old.Network == network {
+				k = old
+				delete(s.known, old.ID)
+				k.ID = d.ID
+				s.known[d.ID] = k
+			}
+		}
+		if k == nil {
+			d.Status = model.StatusNew
+			if baseline {
+				d.Status = model.StatusKnown
+			}
+			d.Changes = nil
+			d.FirstSeen = now
+			k = &Known{ID: d.ID, FirstSeen: now}
+			s.known[d.ID] = k
+		} else {
+			d.FirstSeen = k.FirstSeen
+			d.Changes = diffLight(k.Last, d)
+			if len(d.Changes) > 0 {
+				d.Status = model.StatusChanged
+			} else {
+				d.Status = model.StatusKnown
+			}
+		}
+		d.LastSeen = now
+		k.LastSeen = now
+		k.Network = network
+		cp := *d
+		cp.Status, cp.Changes = "", nil
+		k.Last = &cp
+	}
+	var gone []model.Device
+	for id, k := range s.known {
+		if seen[id] || k.Network != network || k.Last == nil {
+			continue
+		}
+		if now.Sub(k.LastSeen) > goneRetention {
+			continue
+		}
+		g := *k.Last
+		g.Key = "gone:" + id
+		g.Online = false
+		g.Status = model.StatusGone
+		g.Changes = nil
+		g.FirstSeen, g.LastSeen = k.FirstSeen, k.LastSeen
+		g.Meta = k.Meta
+		gone = append(gone, g)
+	}
+	sort.Slice(gone, func(i, j int) bool { return gone[i].IP < gone[j].IP })
+	_ = s.saveKnown()
+	return gone
+}
+
+// diffLight compare, d'un scan à l'autre, ce qui identifie un appareil et ce
+// qu'il expose durablement (partages, redirections de ports). Les ports
+// ouverts n'y figurent pas : ils dépendent du profil de scan.
+func diffLight(old *model.Device, cur *model.Device) []string {
+	if old == nil {
+		return nil
+	}
+	var out []string
+	if old.IP != "" && cur.IP != "" && old.IP != cur.IP {
+		out = append(out, "ip:"+old.IP+"→"+cur.IP)
+	}
+	if old.MAC != "" && cur.MAC != "" && old.MAC != cur.MAC {
+		out = append(out, "mac:"+old.MAC+"→"+cur.MAC)
+	}
+	if old.Name != "" && cur.Name != "" && !strings.EqualFold(old.Name, cur.Name) {
+		out = append(out, "name:"+old.Name+"→"+cur.Name)
+	}
+	// Partages : comparés seulement si les deux scans les ont listés de la
+	// même façon (une autre identité ne voit pas les mêmes partages).
+	if old.Shares != nil && cur.Shares != nil && old.Shares.Auth == cur.Shares.Auth {
+		out = append(out, diffSet("share", shareNames(old.Shares), shareNames(cur.Shares))...)
+	}
+	// Passerelle : adresse publique et redirections de ports.
+	if old.Gateway != nil && cur.Gateway != nil {
+		if a, b := old.Gateway.ExternalIP, cur.Gateway.ExternalIP; a != "" && b != "" && a != b {
+			out = append(out, "wan:"+a+"→"+b)
+		}
+		if !old.Gateway.PortMappingsTruncated && !cur.Gateway.PortMappingsTruncated && strings.Contains(old.Gateway.Source, "upnp") && strings.Contains(cur.Gateway.Source, "upnp") {
+			out = append(out, diffSet("map", mappingNames(old.Gateway), mappingNames(cur.Gateway))...)
+		}
+	}
+	return out
+}
+
+// --- Historique des scans ---
+
+func (s *Store) scanPath(id string) string {
+	return filepath.Join(s.dir, "scans", id+".json.gz")
+}
+
+// SaveSnapshot enregistre un scan et applique la limite de conservation.
+func (s *Store) SaveSnapshot(snap model.Snapshot) error {
+	if snap.Summary.ID == "" || strings.ContainsAny(snap.Summary.ID, `/\.`) {
+		return errors.New("identifiant de scan invalide")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := os.Create(s.scanPath(snap.Summary.ID))
+	if err != nil {
+		return err
+	}
+	zw := gzip.NewWriter(f)
+	err = json.NewEncoder(zw).Encode(snap)
+	if cerr := zw.Close(); err == nil {
+		err = cerr
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	s.scans = append([]model.ScanSummary{snap.Summary}, s.scans...)
+	keep := s.settings.HistoryKeep
+	for len(s.scans) > keep {
+		last := s.scans[len(s.scans)-1]
+		_ = os.Remove(s.scanPath(last.ID))
+		s.scans = s.scans[:len(s.scans)-1]
+	}
+	return writeJSON(filepath.Join(s.dir, "scans", "index.json"), s.scans)
+}
+
+// Scans liste les scans enregistrés, du plus récent au plus ancien.
+func (s *Store) Scans() []model.ScanSummary {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]model.ScanSummary(nil), s.scans...)
+}
+
+// LoadSnapshot relit un scan enregistré.
+func (s *Store) LoadSnapshot(id string) (model.Snapshot, error) {
+	var snap model.Snapshot
+	if id == "" || strings.ContainsAny(id, `/\.`) {
+		return snap, errors.New("identifiant de scan invalide")
+	}
+	f, err := os.Open(s.scanPath(id))
+	if err != nil {
+		return snap, err
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return snap, err
+	}
+	defer zr.Close()
+	err = json.NewDecoder(zr).Decode(&snap)
+	return snap, err
+}
+
+// DeleteScan supprime un scan de l'historique.
+func (s *Store) DeleteScan(id string) error {
+	if id == "" || strings.ContainsAny(id, `/\.`) {
+		return errors.New("identifiant de scan invalide")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.scans[:0]
+	for _, sc := range s.scans {
+		if sc.ID != id {
+			out = append(out, sc)
+		}
+	}
+	s.scans = out
+	_ = os.Remove(s.scanPath(id))
+	return writeJSON(filepath.Join(s.dir, "scans", "index.json"), s.scans)
+}
+
+// Compare détaille les différences entre deux scans (from = le plus ancien).
+func (s *Store) Compare(fromID, toID string) (model.ScanDiff, error) {
+	var diff model.ScanDiff
+	a, err := s.LoadSnapshot(fromID)
+	if err != nil {
+		return diff, fmt.Errorf("scan %s: %w", fromID, err)
+	}
+	b, err := s.LoadSnapshot(toID)
+	if err != nil {
+		return diff, fmt.Errorf("scan %s: %w", toID, err)
+	}
+	diff.From, diff.To = a.Summary, b.Summary
+	diff.Added, diff.Removed, diff.Changed = []model.Device{}, []model.Device{}, []model.DeviceChange{}
+	before := map[string]model.Device{}
+	for _, d := range a.Devices {
+		if d.Status != model.StatusGone {
+			before[d.ID] = d
+		}
+	}
+	after := map[string]bool{}
+	for _, d := range b.Devices {
+		if d.Status == model.StatusGone {
+			continue
+		}
+		after[d.ID] = true
+		old, ok := before[d.ID]
+		if !ok {
+			diff.Added = append(diff.Added, d)
+			continue
+		}
+		if ch := DiffFull(&old, &d); len(ch) > 0 {
+			diff.Changed = append(diff.Changed, model.DeviceChange{Before: old, After: d, Changes: ch})
+		} else {
+			diff.Same++
+		}
+	}
+	for id, d := range before {
+		if !after[id] {
+			diff.Removed = append(diff.Removed, d)
+		}
+	}
+	sort.Slice(diff.Removed, func(i, j int) bool { return diff.Removed[i].IP < diff.Removed[j].IP })
+	return diff, nil
+}
+
+// DiffFull compare deux fiches en détail : diffLight, plus le type, la
+// présence et les ports ouverts.
+func DiffFull(old, cur *model.Device) []string {
+	out := diffLight(old, cur)
+	if old.Type != cur.Type && old.Type != "" && cur.Type != "" {
+		out = append(out, "type:"+old.Type+"→"+cur.Type)
+	}
+	if old.Online != cur.Online {
+		if cur.Online {
+			out = append(out, "online:+")
+		} else {
+			out = append(out, "online:-")
+		}
+	}
+	// Les ports ne sont comparés que si les deux scans en ont relevé.
+	if len(old.Ports) > 0 && len(cur.Ports) > 0 {
+		was, is := map[int]bool{}, map[int]bool{}
+		for _, p := range old.Ports {
+			was[p.Number] = true
+		}
+		for _, p := range cur.Ports {
+			is[p.Number] = true
+		}
+		var opened, closed []int
+		for p := range is {
+			if !was[p] {
+				opened = append(opened, p)
+			}
+		}
+		for p := range was {
+			if !is[p] {
+				closed = append(closed, p)
+			}
+		}
+		sort.Ints(opened)
+		sort.Ints(closed)
+		for _, p := range opened {
+			out = append(out, "port+:"+strconv.Itoa(p))
+		}
+		for _, p := range closed {
+			out = append(out, "port-:"+strconv.Itoa(p))
+		}
+	}
+	return out
+}
+
+func shareNames(s *model.ShareScan) []string {
+	var out []string
+	for _, sh := range s.Shares {
+		out = append(out, sh.Name)
+	}
+	return out
+}
+
+func mappingNames(g *model.GatewayInfo) []string {
+	var out []string
+	for _, pm := range g.PortMappings {
+		if !pm.Enabled {
+			continue
+		}
+		out = append(out, pm.Protocol+" "+strconv.Itoa(pm.ExternalPort)+" ⇒ "+pm.InternalClient+":"+strconv.Itoa(pm.InternalPort))
+	}
+	return out
+}
+
+// diffSet retourne "kind+:x" pour chaque élément apparu et "kind-:x" pour
+// chaque élément disparu, triés.
+func diffSet(kind string, was, is []string) []string {
+	old, cur := map[string]bool{}, map[string]bool{}
+	for _, v := range was {
+		old[v] = true
+	}
+	for _, v := range is {
+		cur[v] = true
+	}
+	var added, removed []string
+	for v := range cur {
+		if !old[v] {
+			added = append(added, kind+"+:"+v)
+		}
+	}
+	for v := range old {
+		if !cur[v] {
+			removed = append(removed, kind+"-:"+v)
+		}
+	}
+	sort.Strings(added)
+	sort.Strings(removed)
+	return append(added, removed...)
+}
+
+// --- Fichiers ---
+
+func readJSON(path string, v any) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
+}
+
+// writeJSON écrit de façon atomique (fichier temporaire puis renommage).
+func writeJSON(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", " ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}

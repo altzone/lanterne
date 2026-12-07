@@ -49,6 +49,7 @@ const (
 
 // Device est la fiche consolidée d'un équipement, fusion de toutes les sources.
 type Device struct {
+	Key  string   `json:"key"`            // clé de ligne unique dans un scan (l'IP, ou "gone:<id>")
 	ID   string   `json:"id"`             // clé stable : "mac:AA:BB:.." sinon "ip:1.2.3.4"
 	IP   string   `json:"ip"`             // IPv4 principale
 	IPv6 []string `json:"ipv6,omitempty"` // adresses IPv6 connues
@@ -91,6 +92,11 @@ type Device struct {
 	Neighbors []Neighbor `json:"neighbors,omitempty"`
 	// Attachment : port de switch sur lequel cet équipement est branché.
 	Attachment *SwitchPort `json:"attachment,omitempty"`
+
+	// Gateway : état et réglages lus sur une passerelle (UPnP IGD, NAT-PMP).
+	Gateway *GatewayInfo `json:"gateway,omitempty"`
+	// Shares : partages de fichiers et d'imprimantes (SMB, AFP, Time Machine).
+	Shares *ShareScan `json:"shares,omitempty"`
 
 	IsGateway bool `json:"isGateway,omitempty"`
 	IsSelf    bool `json:"isSelf,omitempty"` // la machine qui exécute le scan

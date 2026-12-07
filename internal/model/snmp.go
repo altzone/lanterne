@@ -46,6 +46,9 @@ type SNMPInfo struct {
 	Topology   *SNMPTopology   `json:"topology,omitempty"`
 
 	CollectedAt time.Time `json:"collectedAt"`
+	// Errors : sections dont la collecte a échoué (non bloquant), ex.
+	// "interfaces: request timeout".
+	Errors []string `json:"errors,omitempty"`
 }
 
 // SNMPInterface est une ligne de ifTable/ifXTable.
@@ -121,6 +124,7 @@ type SNMPTopology struct {
 	ARP         []ARPEntry `json:"arp,omitempty"`       // table ARP (ipNetToMedia / ipNetToPhysical)
 	FDB         []FDBEntry `json:"fdb,omitempty"`       // table de commutation (BRIDGE-MIB / Q-BRIDGE-MIB)
 	Neighbors   []Neighbor `json:"neighbors,omitempty"` // LLDP, CDP, MNDP...
+	NDP         []ARPEntry `json:"ndp,omitempty"`       // voisins IPv6 (ipNetToPhysical), hors lien-local
 	CollectedAt time.Time  `json:"collectedAt"`
 	Errors      []string   `json:"errors,omitempty"` // tables illisibles (non bloquant)
 }

@@ -59,19 +59,26 @@ type WSDInfo struct {
 	ModelName    string   `json:"modelName,omitempty"`
 	Firmware     string   `json:"firmware,omitempty"`
 	Serial       string   `json:"serial,omitempty"`
+	// Computer et Workgroup : nom de machine et groupe de travail/domaine
+	// publiés par les postes Windows (type "Computer").
+	Computer  string `json:"computer,omitempty"`
+	Workgroup string `json:"workgroup,omitempty"`
 }
 
 // VendorDiscovery est une annonce d'un protocole de découverte propre à un
 // constructeur (MikroTik MNDP, Ubiquiti, Hikvision SADP...). Les champs
 // communs sont normalisés ; le reste est dans Fields.
 type VendorDiscovery struct {
-	Protocol string            `json:"protocol"`           // "mndp","ubnt","sadp","dahua","kasa"...
-	Name     string            `json:"name,omitempty"`     // identité / nom d'hôte annoncé
-	Model    string            `json:"model,omitempty"`    // carte / modèle
-	Platform string            `json:"platform,omitempty"` // "MikroTik", "UniFi"...
-	Version  string            `json:"version,omitempty"`  // version logicielle
-	MAC      string            `json:"mac,omitempty"`
-	Fields   map[string]string `json:"fields,omitempty"` // autres attributs bruts
+	Protocol string `json:"protocol"`           // "mndp","ubnt","sadp","dahua","kasa"...
+	Name     string `json:"name,omitempty"`     // identité / nom d'hôte annoncé
+	Model    string `json:"model,omitempty"`    // carte / modèle
+	Platform string `json:"platform,omitempty"` // "MikroTik", "UniFi"...
+	Version  string `json:"version,omitempty"`  // version logicielle
+	MAC      string `json:"mac,omitempty"`
+	// Capabilities : rôles annoncés par l'équipement lui-même (LLDP, CDP) :
+	// "router","bridge","wlan-ap","phone","station","repeater","docsis"...
+	Capabilities []string          `json:"capabilities,omitempty"`
+	Fields       map[string]string `json:"fields,omitempty"` // autres attributs bruts
 }
 
 // FeedItem est une ligne du flux de découverte affiché en direct : tout ce

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.95 scan initiated Mon Dec  7 10:00:00 2026 as: nmap -oX - -Pn -n -T4 -O -&#45;osscan-guess -sV 192.168.1.1 -->
+<nmaprun scanner="nmap" args="nmap -oX - -Pn -n -T4 -O --osscan-guess -sV 192.168.1.1" start="1796637600" startstr="Mon Dec  7 10:00:00 2026" version="7.95" xmloutputversion="1.05">
+<scaninfo type="syn" protocol="tcp" numservices="1000" services="1,3-4,6-7,9"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1796637600" endtime="1796637625"><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="192.168.1.1" addrtype="ipv4"/>
+<address addr="D4:CA:6D:11:22:33" addrtype="mac" vendor="Routerboard.com"/>
+<hostnames>
+</hostnames>
+<ports><extraports state="closed" count="992">
+<extrareasons reason="reset" count="992" proto="tcp" ports="1,3-4,6-7"/>
+</extraports>
+<port protocol="tcp" portid="443"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="http" product="nginx" version="1.24.0" tunnel="ssl" method="probed" conf="10"><cpe>cpe:/a:igor_sysoev:nginx:1.24.0</cpe></service></port>
+<port protocol="tcp" portid="22"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="ssh" product="OpenSSH" version="9.6p1 Ubuntu 3ubuntu13.5" extrainfo="Ubuntu Linux; protocol 2.0" ostype="Linux" method="probed" conf="10"><cpe>cpe:/a:openbsd:openssh:9.6p1</cpe><cpe>cpe:/o:linux:linux_kernel</cpe></service></port>
+<port protocol="tcp" portid="53"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="domain" product="dnsmasq" version="2.90" method="probed" conf="10"><cpe>cpe:/a:thekelleys:dnsmasq:2.90</cpe></service></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="http" product="nginx" version="1.24.0" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="445"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="microsoft-ds" product="Samba smbd" version="4" extrainfo="workgroup: WORKGROUP" hostname="ROUTER" method="probed" conf="10"><cpe>cpe:/a:samba:samba:4</cpe></service></port>
+<port protocol="tcp" portid="631"><state state="closed" reason="reset" reason_ttl="64"/><service name="ipp" method="table" conf="3"/></port>
+<port protocol="tcp" portid="3389"><state state="filtered" reason="no-response" reason_ttl="0"/><service name="ms-wbt-server" method="table" conf="3"/></port>
+<port protocol="tcp" portid="8291"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="unknown" method="table" conf="3"/></port>
+<port protocol="tcp" portid="993"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="imap" product="Dovecot imapd" tunnel="ssl" method="probed" conf="10"/></port>
+<port protocol="udp" portid="161"><state state="open" reason="udp-response" reason_ttl="64"/><service name="snmp" product="SNMPv1 server" extrainfo="public" method="probed" conf="10"/></port>
+<port protocol="udp" portid="123"><state state="open|filtered" reason="no-response" reason_ttl="0"/><service name="ntp" method="table" conf="3"/></port>
+</ports>
+<os><portused state="open" proto="tcp" portid="22"/>
+<portused state="closed" proto="tcp" portid="1"/>
+<osmatch name="MikroTik RouterOS 7.2 - 7.5 (Linux 5.6.3)" accuracy="96" line="52817">
+<osclass type="router" vendor="MikroTik" osfamily="RouterOS" osgen="7.X" accuracy="96"><cpe>cpe:/o:mikrotik:routeros:7</cpe></osclass>
+<osclass type="general purpose" vendor="Linux" osfamily="Linux" osgen="5.X" accuracy="96"><cpe>cpe:/o:linux:linux_kernel:5.6.3</cpe></osclass>
+</osmatch>
+<osmatch name="Linux 5.0 - 5.14" accuracy="93" line="68462">
+<osclass type="general purpose" vendor="Linux" osfamily="Linux" osgen="5.X" accuracy="93"><cpe>cpe:/o:linux:linux_kernel:5</cpe></osclass>
+</osmatch>
+<osmatch name="OpenWrt 21.02 (Linux 5.4)" accuracy="91" line="70123">
+<osclass type="WAP" vendor="Linux" osfamily="Linux" osgen="5.X" accuracy="91"/>
+</osmatch>
+<osmatch name="Linux 4.15 - 5.19" accuracy="90" line="67250"/>
+<osmatch name="Linux 2.6.32 - 3.13" accuracy="89" line="55555"/>
+<osmatch name="Linux 3.2 - 4.14" accuracy="88" line="44444"/>
+</os>
+<uptime seconds="864000" lastboot="Fri Nov 27 10:00:00 2026"/>
+<distance value="1"/>
+<times srtt="412" rttvar="300" to="100000"/>
+</host>
+<runstats><finished time="1796637625" timestr="Mon Dec  7 10:00:25 2026" summary="Nmap done at Mon Dec  7 10:00:25 2026; 1 IP address (1 host up) scanned in 25.11 seconds" elapsed="25.11" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>

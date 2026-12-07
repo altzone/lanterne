@@ -36,7 +36,7 @@ const (
 // TLSReport est le résultat de l'audit SSL/TLS d'un port.
 type TLSReport struct {
 	Port       int    `json:"port"`
-	StartTLS   string `json:"startTls,omitempty"`   // "smtp","imap","pop3","ftp","rdp" ou vide (TLS direct)
+	StartTLS   string `json:"startTls,omitempty"`   // "smtp","imap","pop3","ftp","rdp","ldap","postgres" ou vide (TLS direct)
 	ServerName string `json:"serverName,omitempty"` // SNI utilisé
 
 	// Versions : prise en charge de chaque version de protocole, de la plus

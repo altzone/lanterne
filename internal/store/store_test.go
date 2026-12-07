@@ -1,0 +1,179 @@
+package store
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/altzone/lanterne/internal/model"
+)
+
+func open(t *testing.T) *Store {
+	t.Helper()
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func dev(id, ip string) *model.Device {
+	return &model.Device{ID: id, Key: ip, IP: ip, Online: true}
+}
+
+func TestReconcileBaselineThenNew(t *testing.T) {
+	s := open(t)
+	const net = "192.168.1.0/24"
+
+	// Premier scan d'un réseau : il sert de référence, rien n'est « nouveau ».
+	first := []*model.Device{dev("mac:AA", "192.168.1.10"), dev("mac:BB", "192.168.1.11")}
+	if gone := s.Reconcile(net, time.Now(), first); len(gone) != 0 {
+		t.Fatalf("aucun disparu attendu au premier scan, reçu %d", len(gone))
+	}
+	for _, d := range first {
+		if d.Status != model.StatusKnown {
+			t.Errorf("%s : statut %q au premier scan, attendu %q", d.IP, d.Status, model.StatusKnown)
+		}
+		if d.FirstSeen.IsZero() || d.LastSeen.IsZero() {
+			t.Errorf("%s : dates non renseignées", d.IP)
+		}
+	}
+
+	// Deuxième scan : un inconnu apparaît, un connu manque, un connu change d'IP.
+	second := []*model.Device{dev("mac:AA", "192.168.1.50"), dev("mac:CC", "192.168.1.12")}
+	gone := s.Reconcile(net, time.Now(), second)
+	if second[0].Status != model.StatusChanged || len(second[0].Changes) != 1 || !strings.HasPrefix(second[0].Changes[0], "ip:192.168.1.10") {
+		t.Errorf("changement d'IP non relevé : %q %v", second[0].Status, second[0].Changes)
+	}
+	if second[1].Status != model.StatusNew {
+		t.Errorf("appareil inédit : statut %q, attendu %q", second[1].Status, model.StatusNew)
+	}
+	if len(gone) != 1 || gone[0].ID != "mac:BB" || gone[0].Status != model.StatusGone || gone[0].Online {
+		t.Fatalf("disparu attendu : mac:BB hors ligne, reçu %+v", gone)
+	}
+
+	// Un autre réseau repart d'une référence vierge.
+	other := []*model.Device{dev("mac:DD", "10.0.0.5")}
+	if gone := s.Reconcile("10.0.0.0/24", time.Now(), other); len(gone) != 0 {
+		t.Errorf("les appareils d'un autre réseau ne sont pas des disparus : %+v", gone)
+	}
+	if other[0].Status != model.StatusKnown {
+		t.Errorf("premier scan d'un second réseau : statut %q", other[0].Status)
+	}
+}
+
+func TestReconcileKeepsSeniorityWhenMACAppears(t *testing.T) {
+	s := open(t)
+	const net = "192.168.1.0/24"
+	first := []*model.Device{dev("ip:192.168.1.10", "192.168.1.10")}
+	s.Reconcile(net, time.Now(), first)
+	seen := first[0].FirstSeen
+
+	second := []*model.Device{dev("mac:AA", "192.168.1.10")}
+	s.Reconcile(net, time.Now(), second)
+	if second[0].Status == model.StatusNew {
+		t.Error("un appareil déjà connu par son IP ne doit pas redevenir nouveau quand sa MAC apparaît")
+	}
+	if !second[0].FirstSeen.Equal(seen) {
+		t.Errorf("ancienneté perdue : %v devient %v", seen, second[0].FirstSeen)
+	}
+}
+
+func TestDiffFull(t *testing.T) {
+	old := &model.Device{
+		IP: "192.168.1.1", Type: "router", Online: true,
+		Ports:  []model.Port{{Number: 22}, {Number: 80}},
+		Shares: &model.ShareScan{Shares: []model.Share{{Name: "public"}, {Name: "video"}}},
+		Gateway: &model.GatewayInfo{Source: "upnp", ExternalIP: "198.51.100.7", PortMappings: []model.PortMapping{
+			{Protocol: "TCP", ExternalPort: 443, InternalClient: "192.168.1.8", InternalPort: 443, Enabled: true},
+			{Protocol: "TCP", ExternalPort: 8080, InternalClient: "192.168.1.9", InternalPort: 80},
+		}},
+	}
+	cur := &model.Device{
+		IP: "192.168.1.1", Type: "router", Online: true,
+		Ports:  []model.Port{{Number: 80}, {Number: 8291}},
+		Shares: &model.ShareScan{Shares: []model.Share{{Name: "public"}, {Name: "photo"}}},
+		Gateway: &model.GatewayInfo{Source: "upnp+nat-pmp", ExternalIP: "198.51.100.9", PortMappings: []model.PortMapping{
+			{Protocol: "UDP", ExternalPort: 51820, InternalClient: "192.168.1.8", InternalPort: 51820, Enabled: true},
+		}},
+	}
+	got := DiffFull(old, cur)
+	want := []string{
+		"share+:photo", "share-:video",
+		"wan:198.51.100.7→198.51.100.9",
+		"map+:UDP 51820 ⇒ 192.168.1.8:51820", "map-:TCP 443 ⇒ 192.168.1.8:443",
+		"port+:8291", "port-:22",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("DiffFull :\n reçu    %q\n attendu %q", got, want)
+	}
+
+	// Une liste obtenue sous une autre identité n'est pas comparable.
+	cur.Shares.Auth = "guest"
+	for _, c := range DiffFull(old, cur) {
+		if strings.HasPrefix(c, "share") {
+			t.Errorf("partages comparés malgré une identité différente : %q", c)
+		}
+	}
+
+	// Sans relevé des deux côtés, rien n'est conclu.
+	cur.Shares, cur.Gateway, cur.Ports = nil, nil, nil
+	if got := DiffFull(old, cur); len(got) != 0 {
+		t.Errorf("un relevé manquant ne vaut pas disparition : %q", got)
+	}
+}
+
+func TestSettingsRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := s.Settings()
+	in.Shares.User, in.Shares.Password = "scan", "s3cret é"
+	in.SNMP.Communities = []string{" public ", "public", "", "prive"}
+	in.SNMP.V3 = []model.SNMPv3Cred{{User: "admin", AuthProto: "SHA", AuthPass: "auth-pass", PrivProto: "AES", PrivPass: "priv-pass"}}
+	in.HostConcurrency = 100000
+	saved, err := s.SaveSettings(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.HostConcurrency != model.DefaultSettings().HostConcurrency {
+		t.Errorf("valeur absurde non corrigée : %d", saved.HostConcurrency)
+	}
+	if !reflect.DeepEqual(saved.SNMP.Communities, []string{"public", "prive"}) {
+		t.Errorf("communautés non nettoyées : %q", saved.SNMP.Communities)
+	}
+	// Ce que l'appelant a passé n'est pas modifié par le chiffrement.
+	if in.SNMP.V3[0].AuthPass != "auth-pass" {
+		t.Error("SaveSettings a modifié les réglages de l'appelant")
+	}
+
+	again, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := again.Settings()
+	if got.Shares.Password != "s3cret é" || got.SNMP.V3[0].AuthPass != "auth-pass" || got.SNMP.V3[0].PrivPass != "priv-pass" {
+		t.Errorf("mots de passe non relus : %+v %+v", got.Shares, got.SNMP.V3)
+	}
+}
+
+func TestOpenSurvivesCorruptFiles(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"settings.json", "devices.json"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{pas du json"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatalf("un fichier corrompu ne doit pas empêcher le démarrage : %v", err)
+	}
+	if !reflect.DeepEqual(s.Settings(), normalize(model.DefaultSettings())) {
+		t.Error("réglages par défaut attendus après un fichier illisible")
+	}
+}
