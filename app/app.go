@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -58,7 +59,7 @@ type App struct {
 	store    *store.Store
 	engine   *engine.Engine
 	monitor  *monitor
-	demo     bool
+	demo     atomic.Bool
 
 	mu          sync.Mutex
 	pings       map[string]context.CancelFunc
@@ -96,7 +97,7 @@ func Close(a *App) {
 // Resume relance la surveillance si elle était active à la fermeture.
 func Resume(a *App) {
 	if s := a.store.Settings(); s.Monitor.Enabled {
-		_, _ = a.StartMonitor(s.Monitor)
+		_, _ = a.monitor.start(s.Monitor, false)
 	}
 }
 
@@ -107,7 +108,7 @@ func Resume(a *App) {
 func (a *App) GetCapabilities() model.Capabilities {
 	c := model.Capabilities{
 		OS: runtime.GOOS, Arch: runtime.GOARCH, Version: Version,
-		OUIEntries: oui.Count(), ConfigDir: winpkg.RealPath(a.store.Dir()), Demo: a.demo,
+		OUIEntries: oui.Count(), ConfigDir: winpkg.RealPath(a.store.Dir()), Demo: a.demo.Load(),
 		ProtocolsCount: len(discovery.Protocols()),
 		Secrets:        secret.Available(), ShareSession: shares.SessionAvailable(),
 		SecretsUnreadable: a.store.UnreadableSecrets(),
@@ -153,14 +154,14 @@ func (a *App) LoadDemo() error {
 	if err := a.engine.LoadSnapshot(demo.Snapshot()); err != nil {
 		return err
 	}
-	a.demo = true
+	a.demo.Store(true)
 	a.engine.SetFeed(demo.Feed())
 	return nil
 }
 
 // StartScan lance un scan.
 func (a *App) StartScan(req model.ScanRequest) (model.ScanState, error) {
-	a.demo = false
+	a.demo.Store(false)
 	return a.engine.Start(req, engine.StartOptions{})
 }
 
@@ -277,7 +278,7 @@ func (a *App) OpenScan(id string) error {
 	if err := a.engine.LoadSnapshot(snap); err != nil {
 		return err
 	}
-	a.demo = false
+	a.demo.Store(false)
 	return nil
 }
 
@@ -543,7 +544,7 @@ func (a *App) Traceroute(ip string) ([]hostdisc.Hop, error) {
 
 // StartMonitor active la surveillance continue.
 func (a *App) StartMonitor(cfg model.MonitorSettings) (model.MonitorState, error) {
-	return a.monitor.start(cfg)
+	return a.monitor.start(cfg, true)
 }
 
 // StopMonitor arrête la surveillance continue.

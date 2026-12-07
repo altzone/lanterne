@@ -143,7 +143,7 @@ export function MonitorView() {
               </div>
             </dl>
           )}
-          {monitor.lastError && <p className="text-danger">{monitor.lastError}</p>}
+          {monitor.lastError && <p className="text-danger">{monitorError(monitor.lastError)}</p>}
         </section>
 
         <section className="card">
@@ -164,4 +164,9 @@ export function MonitorView() {
       </div>
     </div>
   );
+}
+
+/** Raison d'un passage sans résultat : un code du moteur, sinon son message. */
+function monitorError(code: string): string {
+  return ["away", "othernet", "silent"].includes(code) ? t(`mon.err.${code}`) : code;
 }

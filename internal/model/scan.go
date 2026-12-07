@@ -151,6 +151,13 @@ type MonitorSettings struct {
 	NotifyNew     bool   `json:"notifyNew"`     // nouvel appareil
 	NotifyGone    bool   `json:"notifyGone"`    // appareil disparu
 	NotifyChanged bool   `json:"notifyChanged"` // appareil modifié
+
+	// Réseau relevé au lancement, pour reconnaître que ce poste l'a quitté :
+	// les cibles étaient sur un réseau du poste, et son routeur répondait en
+	// ARP avec cette carte.
+	OnLink     bool   `json:"onLink,omitempty"`
+	GatewayIP  string `json:"gatewayIp,omitempty"`
+	GatewayMAC string `json:"gatewayMac,omitempty"`
 }
 
 // DefaultSettings retourne les réglages d'origine.

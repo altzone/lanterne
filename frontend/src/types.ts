@@ -496,6 +496,10 @@ export interface MonitorSettings {
   notifyNew: boolean;
   notifyGone: boolean;
   notifyChanged: boolean;
+  /** Réseau relevé par le moteur au lancement (non modifiable ici). */
+  onLink?: boolean;
+  gatewayIp?: string;
+  gatewayMac?: string;
 }
 
 export interface Settings {

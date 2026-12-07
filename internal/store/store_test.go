@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -370,5 +371,130 @@ func TestUnreadableSecretDroppedWithItsAccount(t *testing.T) {
 	healed, _ := Open(dir)
 	if final := healed.Settings(); final.Shares.User != "nouveau" || final.Shares.Password != "" {
 		t.Errorf("le mot de passe de l'ancien compte a suivi : %+v", final.Shares)
+	}
+}
+
+// Identify : l'adresse connue garde l'identité de la carte, une adresse
+// supplémentaire a la sienne.
+func TestIdentify(t *testing.T) {
+	s := open(t)
+	const net = "192.168.1.0/24"
+	const mac = "AA:AA:AA:00:00:01"
+
+	// Jamais vu : la plus petite adresse prend l'identité de la carte.
+	got := s.Identify(mac, []string{"192.168.1.9", "192.168.1.10", "192.168.1.100"})
+	want := map[string]string{
+		"192.168.1.9":   "mac:" + mac,
+		"192.168.1.10":  "mac:" + mac + "@192.168.1.10",
+		"192.168.1.100": "mac:" + mac + "@192.168.1.100",
+	}
+	for ip, id := range want {
+		if got[ip] != id {
+			t.Errorf("jamais vu, %s : %q, attendu %q", ip, got[ip], id)
+		}
+	}
+
+	// Connu à .10 : c'est .10 qui garde l'identité, même si .9 apparaît.
+	s.Reconcile(net, time.Now(), []*model.Device{dev("mac:"+mac, "192.168.1.10")})
+	got = s.Identify(mac, []string{"192.168.1.9", "192.168.1.10"})
+	if got["192.168.1.10"] != "mac:"+mac || got["192.168.1.9"] != "mac:"+mac+"@192.168.1.9" {
+		t.Errorf("adresse connue : %v", got)
+	}
+
+	// L'appareil a changé d'adresse : la nouvelle reprend son identité.
+	got = s.Identify(mac, []string{"192.168.1.77"})
+	if got["192.168.1.77"] != "mac:"+mac {
+		t.Errorf("changement d'adresse : %v", got)
+	}
+
+	// Une adresse supplémentaire déjà connue garde la sienne, même seule.
+	s.Reconcile(net, time.Now(), []*model.Device{dev("mac:"+mac, "192.168.1.10"), dev("mac:"+mac+"@192.168.1.11", "192.168.1.11")})
+	got = s.Identify(mac, []string{"192.168.1.11"})
+	if got["192.168.1.11"] != "mac:"+mac+"@192.168.1.11" {
+		t.Errorf("adresse supplémentaire seule : %v", got)
+	}
+}
+
+// Les passages de la surveillance ne chassent pas les scans lancés à la main.
+func TestPruneScans(t *testing.T) {
+	var scans []model.ScanSummary
+	for i := 0; i < 200; i++ { // du plus récent au plus ancien
+		scans = append(scans, model.ScanSummary{ID: "auto-" + strconv.Itoa(i), Monitor: true})
+		if i%50 == 0 {
+			scans = append(scans, model.ScanSummary{ID: "main-" + strconv.Itoa(i)})
+		}
+	}
+	kept, dropped := pruneScans(scans, 3)
+	var manual, auto []string
+	for _, sc := range kept {
+		if sc.Monitor {
+			auto = append(auto, sc.ID)
+		} else {
+			manual = append(manual, sc.ID)
+		}
+	}
+	if strings.Join(manual, " ") != "main-0 main-50 main-100" {
+		t.Errorf("scans manuels gardés : %v", manual)
+	}
+	if strings.Join(auto, " ") != "auto-0 auto-1 auto-2" {
+		t.Errorf("passages gardés : %v", auto)
+	}
+	if len(kept)+len(dropped) != len(scans) {
+		t.Errorf("%d gardés + %d retirés pour %d scans", len(kept), len(dropped), len(scans))
+	}
+
+	kept, _ = pruneScans(scans, 50)
+	manual, auto = nil, nil
+	for _, sc := range kept {
+		if sc.Monitor {
+			auto = append(auto, sc.ID)
+		} else {
+			manual = append(manual, sc.ID)
+		}
+	}
+	if len(manual) != 4 || len(auto) != monitorKeep {
+		t.Errorf("%d scans manuels et %d passages gardés, attendu 4 et %d", len(manual), len(auto), monitorKeep)
+	}
+}
+
+// Enregistrer des passages de surveillance laisse les scans manuels en place
+// et supprime les fichiers des passages retirés.
+func TestSaveSnapshotKeepsManualScans(t *testing.T) {
+	s := open(t)
+	one := []model.Device{{Key: "192.168.1.10", IP: "192.168.1.10"}}
+	if err := s.SaveSnapshot(model.Snapshot{Summary: model.ScanSummary{ID: "manuel"}, Devices: one}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < monitorKeep+5; i++ {
+		id := "passage-" + strconv.Itoa(i)
+		if err := s.SaveSnapshot(model.Snapshot{Summary: model.ScanSummary{ID: id, Monitor: true}, Devices: one}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scans := s.Scans()
+	if len(scans) != monitorKeep+1 {
+		t.Fatalf("%d scans dans l'historique, attendu %d", len(scans), monitorKeep+1)
+	}
+	if scans[len(scans)-1].ID != "manuel" {
+		t.Errorf("le scan manuel a été chassé : dernier = %s", scans[len(scans)-1].ID)
+	}
+	if _, err := s.LoadSnapshot("manuel"); err != nil {
+		t.Errorf("scan manuel illisible : %v", err)
+	}
+	if _, err := s.LoadSnapshot("passage-0"); err == nil {
+		t.Error("le fichier du passage retiré existe encore")
+	}
+	// Un scan réenregistré sous le même identifiant ne figure qu'une fois.
+	if err := s.SaveSnapshot(model.Snapshot{Summary: model.ScanSummary{ID: "manuel"}, Devices: one}); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, sc := range s.Scans() {
+		if sc.ID == "manuel" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("le scan « manuel » figure %d fois", n)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -269,6 +270,58 @@ func (s *Store) SetMeta(id string, meta model.DeviceMeta) error {
 	return s.saveKnown()
 }
 
+// Identify attribue un identifiant à chacune des adresses qu'une même carte
+// réseau porte pendant un scan. L'adresse sous laquelle l'appareil est connu
+// garde « mac:<MAC> » ; à défaut c'est la plus petite adresse inconnue qui le
+// prend (l'appareil a changé d'adresse, ou n'a jamais été vu). Toute autre
+// adresse a sa propre identité, « mac:<MAC>@<adresse> » : un second appareil
+// derrière la même MAC, ou un alias, se suit et s'annote séparément.
+func (s *Store) Identify(mac string, ips []string) map[string]string {
+	base := "mac:" + mac
+	out := make(map[string]string, len(ips))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	primary := ""
+	if k := s.known[base]; k != nil && k.Last != nil {
+		primary = k.Last.IP
+	}
+	taken := false
+	var rest []string
+	for _, ip := range ips {
+		switch {
+		case ip == primary:
+			out[ip] = base
+			taken = true
+		case s.known[base+"@"+ip] != nil:
+			out[ip] = base + "@" + ip
+		default:
+			rest = append(rest, ip)
+		}
+	}
+	sort.Slice(rest, func(i, j int) bool { return ipLess(rest[i], rest[j]) })
+	for _, ip := range rest {
+		if _, done := out[ip]; done {
+			continue
+		}
+		if !taken {
+			out[ip] = base
+			taken = true
+			continue
+		}
+		out[ip] = base + "@" + ip
+	}
+	return out
+}
+
+func ipLess(a, b string) bool {
+	x, errX := netip.ParseAddr(a)
+	y, errY := netip.ParseAddr(b)
+	if errX != nil || errY != nil {
+		return a < b
+	}
+	return x.Less(y)
+}
+
 // Forget oublie un appareil (il redeviendra « nouveau » s'il réapparaît).
 func (s *Store) Forget(id string) error {
 	s.mu.Lock()
@@ -431,14 +484,46 @@ func (s *Store) SaveSnapshot(snap model.Snapshot) error {
 	if err != nil {
 		return err
 	}
-	s.scans = append([]model.ScanSummary{snap.Summary}, s.scans...)
-	keep := s.settings.HistoryKeep
-	for len(s.scans) > keep {
-		last := s.scans[len(s.scans)-1]
-		_ = os.Remove(s.scanPath(last.ID))
-		s.scans = s.scans[:len(s.scans)-1]
+	scans := []model.ScanSummary{snap.Summary}
+	for _, sc := range s.scans {
+		if sc.ID != snap.Summary.ID {
+			scans = append(scans, sc)
+		}
+	}
+	var dropped []model.ScanSummary
+	s.scans, dropped = pruneScans(scans, s.settings.HistoryKeep)
+	for _, sc := range dropped {
+		_ = os.Remove(s.scanPath(sc.ID))
 	}
 	return writeJSON(filepath.Join(s.dir, "scans", "index.json"), s.scans)
+}
+
+// monitorKeep : nombre de passages de la surveillance gardés dans l'historique.
+const monitorKeep = 20
+
+// pruneScans applique la limite de conservation à une liste triée du plus
+// récent au plus ancien. Les passages de la surveillance, un toutes les
+// quelques minutes, ont leur propre limite : ils ne chassent pas de
+// l'historique les scans lancés à la main.
+func pruneScans(scans []model.ScanSummary, keep int) (kept, dropped []model.ScanSummary) {
+	auto := monitorKeep
+	if keep < auto {
+		auto = keep
+	}
+	manual := keep
+	for _, sc := range scans {
+		left := &manual
+		if sc.Monitor {
+			left = &auto
+		}
+		if *left > 0 {
+			*left--
+			kept = append(kept, sc)
+		} else {
+			dropped = append(dropped, sc)
+		}
+	}
+	return kept, dropped
 }
 
 // Scans liste les scans enregistrés, du plus récent au plus ancien.

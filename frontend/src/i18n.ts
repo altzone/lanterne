@@ -427,6 +427,18 @@ const dict: Record<string, Entry> = {
   "mon.runs": ["Passages", "Passes"],
   "mon.events": ["Événements", "Events"],
   "mon.noevents": ["Aucun événement pour l'instant.", "No events yet."],
+  "mon.err.away": [
+    "Ce PC n'est plus connecté au réseau surveillé : la surveillance reprendra à son retour.",
+    "This PC is no longer connected to the monitored network: monitoring will resume when it is back.",
+  ],
+  "mon.err.othernet": [
+    "Ce PC est sur un autre réseau qui utilise les mêmes adresses (un autre routeur répond). Rien n'est signalé. Si le routeur a été remplacé, arrêtez puis relancez la surveillance.",
+    "This PC is on another network that uses the same addresses (a different router answers). Nothing is reported. If the router was replaced, stop and restart monitoring.",
+  ],
+  "mon.err.silent": [
+    "Plus aucun appareil ne répond : la connexion de ce PC est sans doute en cause. Rien n'est signalé.",
+    "No device answers any more: this PC's connection is probably the cause. Nothing is reported.",
+  ],
   "mon.ev.new": ["Nouvel appareil", "New device"],
   "mon.ev.gone": ["Hors ligne", "Went offline"],
   "mon.ev.back": ["De retour", "Back online"],

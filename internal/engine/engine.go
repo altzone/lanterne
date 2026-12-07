@@ -35,6 +35,7 @@ const (
 	EventState   = "scan:state"   // model.ScanState
 	EventReset   = "scan:reset"   // début d'un scan : la liste repart de zéro
 	EventDevices = "scan:devices" // []model.Device à insérer ou mettre à jour
+	EventRemoved = "scan:removed" // []string : clés des fiches retirées de la liste
 	EventFeed    = "feed:items"   // []model.FeedItem
 )
 
@@ -55,6 +56,13 @@ type Engine struct {
 	feed    []model.FeedItem
 	feedNew []model.FeedItem
 	feedKey map[string]struct{}
+	// linkMAC : carte réseau qui a répondu en ARP à chaque adresse, gardée d'un
+	// passage à l'autre pour reconnaître une adresse reprise par un autre
+	// appareil.
+	linkMAC map[string]string
+	// loaded : la liste affichée vient de l'historique ou de la démonstration,
+	// pas d'un scan de cette session.
+	loaded bool
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -72,6 +80,7 @@ func New(emit Emitter, st *store.Store) *Engine {
 		emit:    emit,
 		store:   st,
 		devices: map[string]*model.Device{},
+		linkMAC: map[string]string{},
 		dirty:   map[string]struct{}{},
 		feedKey: map[string]struct{}{},
 		state:   model.ScanState{Phase: model.PhaseIdle},
@@ -89,6 +98,15 @@ func (e *Engine) State() model.ScanState {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.state
+}
+
+// Refreshable indique si la liste affichée vient d'un scan de ces cibles fait
+// pendant cette session : elle peut alors être mise à jour sur place et sert
+// de référence de présence.
+func (e *Engine) Refreshable(targets string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return !e.loaded && len(e.devices) > 0 && e.state.Targets == targets
 }
 
 // Devices retourne une copie de toutes les fiches, triées par adresse.
@@ -160,7 +178,8 @@ type scan struct {
 	queue   chan string
 	mu      sync.Mutex
 	queued  map[string]bool
-	seen    map[string]bool // hôtes détectés pendant ce passage
+	seen    map[string]bool                // hôtes détectés pendant ce passage
+	heard   map[string][]discovery.Finding // annonces reçues pendant ce passage, par adresse
 	closed  bool
 	probed  atomic.Int64
 	done    atomic.Int64
@@ -192,8 +211,9 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 		req: req, opts: opts, settings: settings, profile: profile,
 		targets: targets, targetSet: make(map[netip.Addr]struct{}, len(targets)),
 		nets: nets, localIPs: map[string]*model.Network{},
-		queue: make(chan string, len(targets)+16), queued: map[string]bool{}, seen: map[string]bool{},
-		nmapSem: make(chan struct{}, 2),
+		// Une adresse reprise par un autre appareil est analysée une seconde fois.
+		queue: make(chan string, 2*len(targets)+16), queued: map[string]bool{}, seen: map[string]bool{},
+		heard: map[string][]discovery.Finding{}, nmapSem: make(chan struct{}, 2),
 	}
 	for _, t := range targets {
 		sc.targetSet[t] = struct{}{}
@@ -232,8 +252,9 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 
 	e.mu.Lock()
 	if e.state.Running {
+		busy := e.state
 		e.mu.Unlock()
-		return e.state, errors.New("un scan est déjà en cours")
+		return busy, errors.New("un scan est déjà en cours")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	sc.ctx = ctx
@@ -244,29 +265,16 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 	if sc.network != nil && allInside(targets, sc.network.CIDR) {
 		networkKey = sc.network.CIDR
 	}
-	e.state = model.ScanState{
+	e.begin(sc, model.ScanState{
 		ID: started.Format("20060102-150405"), Running: true, Phase: model.PhaseDiscovery,
 		Profile: profile, Targets: req.Targets, Network: networkKey,
 		Total: len(targets), StartedAt: started, Monitor: opts.Monitor,
-	}
-	if !opts.Refresh {
-		e.devices = map[string]*model.Device{}
-		e.dirty = map[string]struct{}{}
-		e.feed, e.feedNew = nil, nil
-		e.feedKey = map[string]struct{}{}
-	} else {
-		// Les fiches « disparu » ajoutées au scan précédent seront recalculées.
-		for k, d := range e.devices {
-			if d.Status == model.StatusGone && strings.HasPrefix(k, "gone:") {
-				delete(e.devices, k)
-			}
-		}
-	}
+	})
 	state := e.state
 	done := e.done
 	e.mu.Unlock()
 
-	if !opts.Refresh {
+	if !sc.opts.Refresh {
 		e.emit.Emit(EventReset, state)
 	}
 	e.emit.Emit(EventState, state)
@@ -277,6 +285,32 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 		e.run(sc)
 	}()
 	return state, nil
+}
+
+// begin ouvre un scan (verrou tenu) : la liste repart de zéro, ou, en mode
+// rafraîchissement, est gardée pour être mise à jour sur place.
+func (e *Engine) begin(sc *scan, state model.ScanState) {
+	if e.loaded {
+		// Une liste relue (historique, démonstration) ne se met pas à jour sur
+		// place : ses fiches ne décrivent pas le réseau présent.
+		sc.opts.Refresh = false
+		e.loaded = false
+	}
+	e.state = state
+	if !sc.opts.Refresh {
+		e.devices = map[string]*model.Device{}
+		e.linkMAC = map[string]string{}
+		e.dirty = map[string]struct{}{}
+		e.feed, e.feedNew = nil, nil
+		e.feedKey = map[string]struct{}{}
+		return
+	}
+	// Les fiches « disparu » ajoutées au scan précédent seront recalculées.
+	for k, d := range e.devices {
+		if d.Status == model.StatusGone && strings.HasPrefix(k, "gone:") {
+			delete(e.devices, k)
+		}
+	}
 }
 
 // abandon remet le moteur au repos quand un scan s'arrête sans être passé
@@ -390,23 +424,7 @@ func (e *Engine) run(sc *scan) {
 			Timeout: time.Duration(sc.settings.PingTimeoutMs) * time.Millisecond,
 			Links:   sc.links,
 		}
-		hostdisc.Sweep(sc.ctx, sc.targets, opts, func(h hostdisc.Host) {
-			ip := h.IP.String()
-			e.update(sc, ip, func(d *model.Device) {
-				d.Online = true
-				if h.MAC != "" && d.MAC == "" {
-					d.MAC = h.MAC
-				}
-				if h.RTT > 0 {
-					d.RTTMs = float64(h.RTT.Microseconds()) / 1000
-				}
-				if h.TTL > 0 {
-					d.TTL = h.TTL
-				}
-				d.AddSource(h.Method)
-			})
-			e.enqueue(sc, ip)
-		}, func(done int) {
+		hostdisc.Sweep(sc.ctx, sc.targets, opts, func(h hostdisc.Host) { e.onHost(sc, h) }, func(done int) {
 			sc.probed.Store(int64(done))
 		})
 		sc.probed.Store(int64(len(sc.targets)))
@@ -495,6 +513,65 @@ func (e *Engine) discoveryOptions(n *model.Network, settings model.Settings) dis
 	return opts
 }
 
+// onHost intègre un hôte trouvé par le balayage.
+func (e *Engine) onHost(sc *scan, h hostdisc.Host) {
+	ip := h.IP.String()
+	e.relink(sc, ip, h.MAC)
+	e.update(sc, ip, func(d *model.Device) {
+		d.Online = true
+		if h.MAC != "" && d.MAC == "" {
+			d.MAC = h.MAC
+		}
+		if h.RTT > 0 {
+			d.RTTMs = float64(h.RTT.Microseconds()) / 1000
+		}
+		if h.TTL > 0 {
+			d.TTL = h.TTL
+		}
+		d.AddSource(h.Method)
+	})
+	e.enqueue(sc, ip)
+}
+
+// relink retient la carte réseau qui répond en ARP à une adresse. Si ce n'est
+// plus celle du passage précédent, un autre appareil a repris l'adresse : sa
+// fiche repart de zéro, sans rien hériter du précédent (nom, ports, type), et
+// l'adresse est analysée à nouveau. Les annonces déjà reçues pendant ce
+// passage viennent du nouvel appareil : elles sont rejouées sur sa fiche.
+//
+// Seules deux réponses ARP sont comparées : la MAC d'une fiche peut venir
+// d'une annonce (châssis d'un commutateur, autre carte du même appareil) et
+// différer de celle qui répond sur le lien sans que l'appareil ait changé.
+func (e *Engine) relink(sc *scan, ip, mac string) {
+	mac = oui.Normalize(mac)
+	if mac == "" {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	prev := e.linkMAC[ip]
+	e.linkMAC[ip] = mac
+	old := e.devices[ip]
+	if prev == "" || prev == mac || old == nil || old.IsSelf {
+		return
+	}
+	now := time.Now()
+	d := &model.Device{Key: ip, IP: ip, MAC: mac, Type: model.TypeUnknown, FirstSeen: now, LastSeen: now}
+	sc.mu.Lock()
+	replay := sc.heard[ip]
+	sc.queued[ip] = false
+	sc.mu.Unlock()
+	for _, f := range replay {
+		f.Apply(d)
+		d.AddSource(f.Protocol)
+	}
+	e.devices[ip] = d
+	e.dirty[ip] = struct{}{}
+}
+
+// maxHeard borne les annonces gardées par adresse pendant un passage.
+const maxHeard = 64
+
 // enqueue programme l'analyse d'un hôte (une seule fois par scan).
 func (e *Engine) enqueue(sc *scan, ip string) {
 	sc.mu.Lock()
@@ -559,6 +636,13 @@ func (e *Engine) onFinding(sc *scan, f discovery.Finding) {
 			return
 		}
 	}
+	if sc != nil {
+		sc.mu.Lock()
+		if sc.heard != nil && len(sc.heard[ip]) < maxHeard {
+			sc.heard[ip] = append(sc.heard[ip], f)
+		}
+		sc.mu.Unlock()
+	}
 	e.update(sc, ip, func(d *model.Device) {
 		d.Online = true
 		if f.MAC != "" && d.MAC == "" {
@@ -620,17 +704,54 @@ func (e *Engine) addFeed(it model.FeedItem) {
 }
 
 // deviceID calcule l'identifiant stable d'une fiche.
-func deviceID(d *model.Device) string {
-	if d.MAC != "" {
-		return "mac:" + d.MAC
+// identify fixe l'identifiant des fiches données (verrou tenu). Un appareil
+// est reconnu à sa carte réseau, à défaut à son adresse. Quand une même carte
+// porte plusieurs adresses parmi les fiches vivantes (alias, machine virtuelle
+// en pont, appareils derrière un répéteur Wi-Fi qui présente sa propre MAC),
+// chaque adresse garde sa fiche et son identifiant : c'est le registre qui
+// dit laquelle était connue sous quel nom.
+func (e *Engine) identify(list []*model.Device, alive func(key string, d *model.Device) bool) {
+	shared := map[string][]string{}
+	for _, d := range list {
+		if d.MAC != "" {
+			shared[d.MAC] = nil
+		}
 	}
-	return "ip:" + d.IP
+	for key, d := range e.devices {
+		if _, ok := shared[d.MAC]; ok && alive(key, d) {
+			shared[d.MAC] = append(shared[d.MAC], d.IP)
+		}
+	}
+	ids := make(map[string]map[string]string, len(shared))
+	for mac, ips := range shared {
+		ids[mac] = e.store.Identify(mac, ips)
+	}
+	for _, d := range list {
+		switch {
+		case d.MAC == "":
+			d.ID = "ip:" + d.IP
+		case ids[d.MAC][d.IP] != "":
+			d.ID = ids[d.MAC][d.IP]
+		default:
+			d.ID = "mac:" + d.MAC
+		}
+	}
 }
+
+// notGone : les fiches vivantes hors scan (verrou tenu).
+func notGone(_ string, d *model.Device) bool { return d.Status != model.StatusGone }
 
 // flush recalcule les champs déduits des fiches modifiées et les publie.
 func (e *Engine) flush(sc *scan) {
 	e.mu.Lock()
 	var out []model.Device
+	var changed []*model.Device
+	for key := range e.dirty {
+		if d := e.devices[key]; d != nil && d.Status != model.StatusGone {
+			changed = append(changed, d)
+		}
+	}
+	e.identify(changed, notGone)
 	for key := range e.dirty {
 		d := e.devices[key]
 		if d == nil {
@@ -671,12 +792,12 @@ func (e *Engine) flush(sc *scan) {
 	}
 }
 
-// prepare met à jour les champs déduits d'une fiche (verrou tenu).
+// prepare met à jour les champs déduits d'une fiche dont l'identifiant vient
+// d'être fixé par identify (verrou tenu).
 func (e *Engine) prepare(d *model.Device) {
 	if d.Status == model.StatusGone {
 		return
 	}
-	d.ID = deviceID(d)
 	d.Meta = e.store.Meta(d.ID)
 	classify.Apply(d)
 	sort.Slice(d.Ports, func(i, j int) bool { return d.Ports[i].Number < d.Ports[j].Number })
@@ -726,25 +847,61 @@ func (e *Engine) finish(sc *scan) {
 	cancelled := sc.ctx.Err() != nil
 	e.mu.Lock()
 	var live []*model.Device
+	isLive := map[string]bool{}
 	for key, d := range e.devices {
 		if d.Status == model.StatusGone && strings.HasPrefix(key, "gone:") {
 			continue
 		}
 		if sc.opts.Refresh {
-			// Mise à jour sur place : ce qui n'a pas été revu passe hors ligne.
+			// Mise à jour sur place : ce qui n'a pas été revu passe hors ligne,
+			// sauf si le passage a été interrompu avant d'avoir tout revu.
 			sc.mu.Lock()
 			seen := sc.seen[key]
 			sc.mu.Unlock()
 			if !seen {
-				d.Online = false
+				if !cancelled {
+					d.Online = false
+				}
 				continue
 			}
+			if d.Status == model.StatusGone {
+				d.Status = "" // de retour : sa fiche est recalculée
+			}
 		}
-		e.prepare(d)
 		live = append(live, d)
+		isLive[key] = true
+	}
+	alive := func(key string, _ *model.Device) bool { return isLive[key] }
+	if cancelled {
+		alive = notGone // les fiches non revues restent ce qu'elles étaient
+	}
+	e.identify(live, alive)
+	var removed []string
+	if sc.opts.Refresh && !cancelled {
+		// Un appareil qui a changé d'adresse n'a qu'une fiche : celle de son
+		// ancienne adresse, que plus rien n'occupe, s'efface.
+		ids := make(map[string]bool, len(live))
+		for _, d := range live {
+			ids[d.ID] = true
+		}
+		for key, d := range e.devices {
+			if !isLive[key] && !strings.HasPrefix(key, "gone:") && ids[d.ID] {
+				delete(e.devices, key)
+				delete(e.linkMAC, key)
+				delete(e.dirty, key)
+				removed = append(removed, key)
+			}
+		}
+	}
+	for _, d := range live {
+		e.prepare(d)
 	}
 	state := e.state
 	e.mu.Unlock()
+	if len(removed) > 0 {
+		sort.Strings(removed)
+		e.emit.Emit(EventRemoved, removed)
+	}
 
 	var gone []model.Device
 	if !cancelled {
@@ -958,6 +1115,7 @@ func (e *Engine) SetFeed(items []model.FeedItem) {
 func (e *Engine) Remove(key string) {
 	e.mu.Lock()
 	delete(e.devices, key)
+	delete(e.linkMAC, key)
 	e.mu.Unlock()
 }
 
@@ -969,6 +1127,8 @@ func (e *Engine) LoadSnapshot(snap model.Snapshot) error {
 		return errors.New("un scan est en cours")
 	}
 	e.devices = map[string]*model.Device{}
+	e.linkMAC = map[string]string{}
+	e.loaded = true
 	e.dirty = map[string]struct{}{}
 	e.feed, e.feedNew = nil, nil
 	e.feedKey = map[string]struct{}{}
