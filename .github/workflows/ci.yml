@@ -113,3 +113,82 @@ jobs:
             build/bin/*.exe
             ${{ runner.temp }}/diagnostic-${{ matrix.arch }}.txt
           if-no-files-found: warn
+
+  # Le paquet pour le Microsoft Store (x64 et ARM64 réunis). Sans les
+  # variables du dépôt MSIX_NAME, MSIX_PUBLISHER et MSIX_PUBLISHER_NAME, il
+  # porte une identité d'essai : installable sur un poste en mode
+  # développeur, refusé par le Store. Voir docs/microsoft-store.md.
+  store:
+    name: Paquet Microsoft Store
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Construction
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          wails build -platform windows/amd64,windows/arm64 -skipbindings -s
+          Get-ChildItem build/bin
+      # MakePri et MakeAppx (SDK Windows) valident le manifeste et les images.
+      - name: Paquet
+        env:
+          LANTERNE_MSIX_NAME: ${{ vars.MSIX_NAME }}
+          LANTERNE_MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          LANTERNE_MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
+          LANTERNE_MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME }}
+        run: |
+          go run ./tools/msix -pack
+          Get-ChildItem build/msix -Recurse -Include *.msix, *.msixbundle | Select-Object Name, Length
+      # Installe le paquet x64 sans signature et lance le diagnostic par
+      # l'alias « lanterne » : le programme tourne alors avec l'identité du
+      # paquet, comme installé depuis le Store. Informatif : une machine
+      # d'intégration n'est pas un poste de bureau.
+      - name: Essai d'installation
+        continue-on-error: true
+        env:
+          LANTERNE_DIAG_SKIP: sweep,gateway,shares,notify
+        run: |
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -Type DWord
+          Add-AppxPackage -Register (Resolve-Path build/msix/x64/AppxManifest.xml)
+          $pkg = Get-AppxPackage | Where-Object { $_.InstallLocation -like '*build\msix\x64*' } | Select-Object -First 1
+          if (-not $pkg) { throw "le paquet n'apparaît pas parmi les applications installées" }
+          "Paquet installé : $($pkg.PackageFullName)"
+          $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\lanterne.exe'
+          if (-not (Test-Path $alias)) { throw "l'alias « lanterne » n'a pas été créé" }
+          $report = Join-Path $env:RUNNER_TEMP 'diagnostic-paquet.txt'
+          $p = Start-Process -FilePath $alias -ArgumentList '--diag', $report -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "le diagnostic ne se termine pas" }
+          if (Test-Path $report) { Get-Content $report -Encoding UTF8 } else { throw "aucun rapport produit" }
+          if (-not (Select-String -Path $report -Pattern ('paquet ' + $pkg.PackageFamilyName) -SimpleMatch -Quiet)) {
+            throw "Lanterne ne se voit pas comme un paquet"
+          }
+          $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalCache\Roaming\Lanterne\crash.log"
+          if ((Test-Path $crash) -and (Get-Item $crash).Length -gt 0) {
+            Get-Content $crash -Encoding UTF8
+            throw "arrêt anormal pendant le diagnostic"
+          }
+          Remove-AppxPackage $pkg.PackageFullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lanterne-store
+          path: |
+            build/msix/*.msixbundle
+            ${{ runner.temp }}/diagnostic-paquet.txt
+          if-no-files-found: warn

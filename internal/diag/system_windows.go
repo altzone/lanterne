@@ -8,6 +8,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/altzone/lanterne/internal/winpkg"
 )
 
 // Identifiant du moteur WebView2 dans le registre d'Edge Update.
@@ -52,6 +54,9 @@ func systemInfo() string {
 		parts = append(parts, "droits administrateur")
 	} else {
 		parts = append(parts, "droits standard")
+	}
+	if fam := winpkg.FamilyName(); fam != "" {
+		parts = append(parts, "paquet "+fam)
 	}
 	return strings.Join(parts, " ; ")
 }

@@ -31,6 +31,7 @@ import (
 	"github.com/altzone/lanterne/internal/shares"
 	"github.com/altzone/lanterne/internal/store"
 	"github.com/altzone/lanterne/internal/tlsaudit"
+	"github.com/altzone/lanterne/internal/winpkg"
 )
 
 // Version de l'application (remplacée à la compilation par -ldflags).
@@ -106,7 +107,7 @@ func Resume(a *App) {
 func (a *App) GetCapabilities() model.Capabilities {
 	c := model.Capabilities{
 		OS: runtime.GOOS, Arch: runtime.GOARCH, Version: Version,
-		OUIEntries: oui.Count(), ConfigDir: a.store.Dir(), Demo: a.demo,
+		OUIEntries: oui.Count(), ConfigDir: winpkg.RealPath(a.store.Dir()), Demo: a.demo,
 		ProtocolsCount: len(discovery.Protocols()),
 		Secrets:        secret.Available(), ShareSession: shares.SessionAvailable(),
 	}

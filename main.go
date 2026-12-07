@@ -28,10 +28,23 @@ import (
 	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/diag"
 	"github.com/altzone/lanterne/internal/store"
+	"github.com/altzone/lanterne/internal/winpkg"
 )
 
-// Identifiant d'application Windows (notifications, instance unique).
+// Identifiant d'application Windows de l'exécutable distribué seul
+// (notifications). Installé depuis le Microsoft Store, Lanterne porte
+// l'identité de son paquet : voir toastAppID.
 const appID = "Lanterne.NetworkScanner"
+
+// toastAppID rend l'identité sous laquelle émettre une notification : celle
+// du paquet quand il y en a un (Windows n'en accepte pas d'autre), sinon
+// celle que registerAppID déclare.
+func toastAppID() string {
+	if id := winpkg.AppID(); id != "" {
+		return id
+	}
+	return appID
+}
 
 // desktop relie l'application à la fenêtre Wails et à Windows.
 type desktop struct {
@@ -93,7 +106,7 @@ $t = $x.GetElementsByTagName('text')
 func toastCommand(ctx context.Context, title, body string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
 		"-ExecutionPolicy", "Bypass", "-Command", toastScript)
-	cmd.Env = append(os.Environ(), "LANTERNE_TITLE="+title, "LANTERNE_BODY="+body, "LANTERNE_APPID="+appID)
+	cmd.Env = append(os.Environ(), "LANTERNE_TITLE="+title, "LANTERNE_BODY="+body, "LANTERNE_APPID="+toastAppID())
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
 	return cmd
 }
@@ -128,8 +141,12 @@ func (d *desktop) TestNotify(title, body string) error {
 }
 
 // registerAppID déclare l'application auprès de Windows pour que ses
-// notifications portent son nom (clé utilisateur, aucun droit requis).
+// notifications portent son nom (clé utilisateur, aucun droit requis). Un
+// paquet est déjà déclaré par son manifeste.
 func registerAppID() {
+	if winpkg.FamilyName() != "" {
+		return
+	}
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\AppUserModelId\`+appID, registry.SET_VALUE)
 	if err != nil {
 		return
@@ -217,7 +234,9 @@ func runDiag(args []string) int {
 	// Un chemin donné en argument : l'appelant est un script, il lira le
 	// rapport lui-même.
 	if len(args) == 0 || args[0] == "" {
-		_ = exec.Command("notepad.exe", path).Start()
+		// Le Bloc-notes peut être extérieur au paquet : on lui donne
+		// l'emplacement réel du fichier.
+		_ = exec.Command("notepad.exe", winpkg.RealPath(path)).Start()
 	}
 	return code
 }

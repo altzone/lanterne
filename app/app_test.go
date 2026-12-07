@@ -1,7 +1,9 @@
 package app
 
 import (
+	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -241,5 +243,26 @@ func TestSettingsPersist(t *testing.T) {
 	got := b.GetSettings()
 	if got.Language != "en" || got.Shares.UseSession || got.Shares.Password != "secret" {
 		t.Errorf("réglages non relus : %+v", got.Shares)
+	}
+}
+
+// La version existe à deux endroits : dans le code (affichée dans
+// l'application) et dans wails.json (propriétés de l'exécutable, version du
+// paquet Store). Elles doivent dire la même chose.
+func TestVersionMatchesWailsConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "wails.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Info struct {
+			ProductVersion string `json:"productVersion"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Info.ProductVersion != Version {
+		t.Errorf("wails.json annonce %q, le code %q", cfg.Info.ProductVersion, Version)
 	}
 }

@@ -4,3 +4,4 @@ frontend/dist/*
 !frontend/dist/.gitkeep
 *.syso
 .DS_Store
+build/msix/

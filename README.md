@@ -45,6 +45,8 @@ Prérequis : Windows 10 ou 11 avec le moteur **WebView2** (présent d'origine su
 
 Au premier scan, le pare-feu Windows demande s'il faut autoriser Lanterne : acceptez pour les **réseaux privés**, sinon les réponses aux annonces (mDNS, SSDP, WS-Discovery…) n'arrivent pas.
 
+L'exécutable n'est pas signé : au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » (*Informations complémentaires* → *Exécuter quand même*). Une distribution par le Microsoft Store, signée et sans question du pare-feu, est préparée : voir [docs/microsoft-store.md](docs/microsoft-store.md).
+
 Compléments facultatifs :
 
 - **[Npcap](https://npcap.com/)** : permet d'écouter LLDP et CDP directement sur le câble, pour connaître le switch et le port sur lesquels le poste est branché.
@@ -145,10 +147,14 @@ internal/
   secret/               chiffrement des mots de passe (DPAPI)
   diag/                 diagnostic du poste
   crashlog/             journal des arrêts anormaux
+  winpkg/               détection de l'installation par le Microsoft Store
   demo/                 réseau de démonstration
 tools/ouigen/           fabrique le registre des constructeurs
 tools/kbgen/            importe les données de Recog et de Home Assistant
+tools/msix/             prépare et fabrique le paquet Microsoft Store
 docs/connaissances.md   format de la base de connaissances, comment y contribuer
+docs/microsoft-store.md publication sur le Microsoft Store
+docs/confidentialite.md politique de confidentialité (français, anglais)
 ```
 
 Mettre à jour le registre des constructeurs à partir des fichiers CSV de l'[IEEE](https://standards.ieee.org/products-programs/regauth/) :
