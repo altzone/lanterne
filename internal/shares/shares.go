@@ -28,8 +28,11 @@ type Options struct {
 	TestAccess bool
 	// AllowPublic : autoriser l'authentification auprès d'une adresse publique.
 	AllowPublic bool
-	Timeout     time.Duration // par connexion ; 0 = 4 s
-	Budget      time.Duration // durée totale par hôte ; 0 = 12 s
+	// Gate, s'il est donné, limite la présentation du compte pendant un scan
+	// (voir AccountGate). Commun à tous les hôtes du scan.
+	Gate    *AccountGate
+	Timeout time.Duration // par connexion ; 0 = 4 s
+	Budget  time.Duration // durée totale par hôte ; 0 = 12 s
 }
 
 const (
@@ -73,6 +76,19 @@ func SessionAvailable() bool { return sessionSupported }
 
 // cgnat : plage partagée des opérateurs (RFC 6598), traitée comme privée.
 var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// IsPrivateAddr : voir isPrivateAddr.
+func IsPrivateAddr(a netip.Addr) bool { return isPrivateAddr(a) }
+
+// UNCHost donne le nom de serveur à écrire dans un chemin UNC pour une
+// adresse (une adresse IPv6 n'y figure pas telle quelle).
+func UNCHost(a netip.Addr) string { return uncHost(a.Unmap()) }
+
+// Openable dit si un partage s'ouvre comme un dossier : un partage SMB de
+// fichiers. Ouvrir une imprimante partagée l'installerait sur le poste.
+func Openable(s model.Share) bool {
+	return s.Protocol == model.ShareSMB && (s.Kind == model.ShareKindDisk || s.Kind == model.ShareKindTimeMachine)
+}
 
 // isPrivateAddr dit si l'adresse appartient à un réseau local : RFC 1918,
 // lien local, CGNAT, boucle locale (et leurs équivalents IPv6).
@@ -297,5 +313,6 @@ func mergeShare(a, b model.Share) model.Share {
 		a.Kind = b.Kind
 	}
 	a.Hidden = a.Hidden || b.Hidden
+	a.Guest = a.Guest || b.Guest
 	return a
 }

@@ -414,6 +414,8 @@ export interface Share {
   comment?: string;
   hidden?: boolean;
   access?: string; // "read", "denied" ou vide (non testé)
+  /** Contenu lisible sans identité, quelle que soit la méthode qui a obtenu la liste. */
+  guest?: boolean;
 }
 
 export interface ShareScan {

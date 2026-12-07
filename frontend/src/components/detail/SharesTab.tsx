@@ -30,10 +30,17 @@ export function AccessBadge({ d, share }: { d: Device; share: Share }) {
   return null;
 }
 
-/** Boutons d'un partage : ouvrir (SMB sous Windows) et copier le chemin. */
+/**
+ * Boutons d'un partage : ouvrir (dossier SMB sous Windows) et copier le chemin.
+ * L'Explorateur présente la session Windows à l'hôte qu'il ouvre : le bouton
+ * n'est proposé que pour un appareil présent, jamais dans la démonstration,
+ * et pas pour une imprimante, que Windows installerait.
+ */
 export function ShareActions({ d, share }: { d: Device; share: Share }) {
   const windows = useStore((s) => s.caps?.os === "windows");
-  const openable = share.protocol === "smb" && share.kind !== "ipc" && share.kind !== "device" && d.status !== "gone";
+  const demo = useStore((s) => !!s.caps?.demo);
+  const folder = share.kind === "disk" || share.kind === "timemachine";
+  const openable = share.protocol === "smb" && folder && d.online && d.status !== "gone" && !demo;
   return (
     <span className="share-actions">
       {openable && (windows || !api.inWails) && (

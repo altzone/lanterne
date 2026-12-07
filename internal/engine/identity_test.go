@@ -354,3 +354,47 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+// Live ne connaît que les appareils vus par un scan de cette session et
+// encore présents.
+func TestLive(t *testing.T) {
+	b := newBench(t)
+	if _, ok := b.e.Live("192.168.1.10"); ok {
+		t.Error("appareil trouvé sans aucun scan")
+	}
+	b.pass(false, arp("192.168.1.10", macA), arp("192.168.1.11", macB))
+	d, ok := b.e.Live("192.168.1.10")
+	if !ok || d.IP != "192.168.1.10" || d.MAC != macA {
+		t.Fatalf("appareil vu : %+v, %v", d, ok)
+	}
+	if _, ok := b.e.Live("192.168.1.12"); ok {
+		t.Error("adresse où rien n'a répondu")
+	}
+
+	// Passage suivant : le second ne répond plus.
+	b.pass(true, arp("192.168.1.10", macA))
+	if _, ok := b.e.Live("192.168.1.10"); !ok {
+		t.Error("appareil toujours présent refusé")
+	}
+	if _, ok := b.e.Live("192.168.1.11"); ok {
+		t.Error("appareil absent pris pour présent")
+	}
+
+	// La même liste rouverte depuis l'historique ne dit plus qui répond.
+	snap, err := b.st.LoadSnapshot(b.e.State().ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.e.LoadSnapshot(snap); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := b.e.Live("192.168.1.10"); ok {
+		t.Error("liste de l'historique prise pour un scan de cette session")
+	}
+
+	// Un nouveau scan la remplace.
+	b.pass(false, arp("192.168.1.10", macA))
+	if _, ok := b.e.Live("192.168.1.10"); !ok {
+		t.Error("appareil refusé après un nouveau scan")
+	}
+}

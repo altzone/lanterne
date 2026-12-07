@@ -52,4 +52,7 @@ type Share struct {
 	Comment  string `json:"comment,omitempty"` // remarque saisie par l'administrateur
 	Hidden   bool   `json:"hidden,omitempty"`  // partage administratif ou masqué (nom terminé par $)
 	Access   string `json:"access,omitempty"`  // code ShareAccess* ; vide = non testé
+	// Guest : le contenu se laisse lister sans identité (compte invité ou
+	// session anonyme), quelle que soit la méthode qui a obtenu la liste.
+	Guest bool `json:"guest,omitempty"`
 }

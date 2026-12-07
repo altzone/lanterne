@@ -11,6 +11,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	smb2 "github.com/hirochachacha/go-smb2"
@@ -58,9 +59,22 @@ func SMB(ctx context.Context, ip string, opts Options) (*model.ShareScan, error)
 		return nil, nil
 	}
 
+	// Le budget de l'hôte : une échéance, repoussée du temps passé à attendre
+	// son tour derrière la garde du compte.
 	parent := ctx
-	ctx, cancel := context.WithTimeout(ctx, opts.Budget)
-	defer cancel()
+	deadline := time.Now().Add(opts.Budget)
+	var cancels []context.CancelFunc
+	defer func() {
+		for _, cancel := range cancels {
+			cancel()
+		}
+	}()
+	until := func(d time.Time) context.Context {
+		c, cancel := context.WithDeadline(parent, d)
+		cancels = append(cancels, cancel)
+		return c
+	}
+	ctx = until(deadline)
 
 	t := &smbTarget{
 		address: net.JoinHostPort(addr.String(), strconv.Itoa(smbPort)),
@@ -81,6 +95,7 @@ func SMB(ctx context.Context, ip string, opts Options) (*model.ShareScan, error)
 
 	scan := &model.ShareScan{Server: server}
 	last := ""
+	skipped := false // le compte n'a pas été présenté, pour ne pas le verrouiller
 	for _, method := range methods {
 		if ctx.Err() != nil {
 			// Budget épuisé : les méthodes restantes ne sont pas tentées.
@@ -89,13 +104,42 @@ func SMB(ctx context.Context, ip string, opts Options) (*model.ShareScan, error)
 			}
 			break
 		}
-		list, user, err := t.run(ctx, method)
+		var pass *gatePass
+		if method == model.ShareAuthAccount && opts.Gate != nil {
+			waiting := time.Now()
+			var ok bool
+			if pass, ok = opts.Gate.enter(parent); !ok {
+				skipped = true
+				continue
+			}
+			// L'attente de son tour n'est pas comptée à l'hôte.
+			deadline = deadline.Add(time.Since(waiting))
+			ctx = until(deadline)
+		}
+		res, err := t.run(ctx, method, pass)
+		pass.verdict(logonUnknown) // au cas où l'essai n'a pas atteint l'ouverture de session
 		if err != nil {
 			last = classifySMB(err, opts.Password)
 			continue
 		}
-		scan.Shares = finishShares(list)
-		scan.Auth, scan.User = method, user
+		if res.guest {
+			// Le serveur ne connaît pas ce compte et a ouvert une session
+			// d'invité : c'est ce que tout le monde obtient de lui.
+			method, res.user = model.ShareAuthGuest, ""
+		}
+		scan.Shares = finishShares(res.shares)
+		scan.Auth, scan.User = method, res.user
+		switch method {
+		case model.ShareAuthGuest, model.ShareAuthAnonymous:
+			markGuest(scan.Shares, scan.Shares)
+		default:
+			if opts.TryGuest {
+				t.guestView(ctx, scan.Shares)
+			}
+		}
+		if skipped {
+			scan.Errors = append(scan.Errors, smbErrAccountSkipped)
+		}
 		scan.CollectedAt = time.Now()
 		return scan, nil
 	}
@@ -108,11 +152,49 @@ func SMB(ctx context.Context, ip string, opts Options) (*model.ShareScan, error)
 	if guarded {
 		scan.Errors = append(scan.Errors, smbErrPublic)
 	}
+	if skipped {
+		scan.Errors = append(scan.Errors, smbErrAccountSkipped)
+	}
 	if last != "" {
 		scan.Errors = append(scan.Errors, last)
 	}
 	scan.CollectedAt = time.Now()
 	return scan, nil
+}
+
+// guestView cherche, quand la liste a été obtenue avec une identité, quels
+// partages se laissent aussi lire sans identité. Un serveur réglé pour
+// rabattre en « invité » les comptes qu'il ne connaît pas accepte la session
+// ou le compte sans rien en dire : sans cette vérification, ses partages
+// ouverts à tous passeraient pour protégés. Aucun secret n'est en jeu.
+func (t *smbTarget) guestView(ctx context.Context, shares []model.Share) {
+	if !t.opts.TestAccess {
+		return // sans test d'accès, rien ne dit qu'un partage se laisse lire
+	}
+	for _, method := range []string{model.ShareAuthGuest, model.ShareAuthAnonymous} {
+		if ctx.Err() != nil {
+			return
+		}
+		if res, err := t.run(ctx, method, nil); err == nil {
+			markGuest(shares, finishShares(res.shares))
+		}
+	}
+}
+
+// markGuest marque dans shares les partages que seen, obtenu sans identité,
+// montre lisibles.
+func markGuest(shares, seen []model.Share) {
+	open := make(map[string]bool, len(seen))
+	for _, s := range seen {
+		if s.Access == model.ShareAccessRead && s.Kind != model.ShareKindIPC {
+			open[shareKey(s)] = true
+		}
+	}
+	for i := range shares {
+		if open[shareKey(shares[i])] {
+			shares[i].Guest = true
+		}
+	}
 }
 
 // planSMB donne les méthodes à essayer, dans l'ordre. trusted : l'adresse est
@@ -139,29 +221,40 @@ func planSMB(o Options, trusted, sessionOK bool) (methods []string, guarded bool
 	return methods, guarded
 }
 
-// run exécute une méthode et retourne les partages et le compte utilisé.
-func (t *smbTarget) run(ctx context.Context, method string) ([]model.Share, string, error) {
+// smbResult est ce qu'une méthode a obtenu d'un hôte.
+type smbResult struct {
+	shares []model.Share
+	user   string // compte utilisé, s'il y en a un
+	// guest : le serveur a ouvert une session d'invité, quel que soit le
+	// compte présenté.
+	guest bool
+}
+
+// run exécute une méthode. pass, s'il est donné, reçoit le verdict de
+// l'ouverture de session avec le compte.
+func (t *smbTarget) run(ctx context.Context, method string, pass *gatePass) (smbResult, error) {
 	switch method {
 	case model.ShareAuthSession:
-		return sessionShares(ctx, t.host, t.opts.TestAccess, t.opts.Timeout)
+		list, user, err := sessionShares(ctx, t.host, t.opts.TestAccess, t.opts.Timeout)
+		return smbResult{shares: list, user: user}, err
 	case model.ShareAuthAccount:
 		domain, user := splitAccount(t.opts.Domain, t.opts.User)
-		list, err := t.viaLibrary(ctx, domain, user, t.opts.Password)
+		list, guest, err := t.viaLibrary(ctx, domain, user, t.opts.Password, pass)
 		if err != nil {
-			return nil, "", err
+			return smbResult{}, err
 		}
 		if domain != "" {
 			user = domain + `\` + user
 		}
-		return list, user, nil
+		return smbResult{shares: list, user: user, guest: guest}, nil
 	case model.ShareAuthGuest:
-		list, err := t.viaLibrary(ctx, "", "guest", "")
-		return list, "", err
+		list, _, err := t.viaLibrary(ctx, "", "guest", "", nil)
+		return smbResult{shares: list}, err
 	case model.ShareAuthAnonymous:
 		list, err := t.viaNullSession(ctx)
-		return list, "", err
+		return smbResult{shares: list}, err
 	}
-	return nil, "", errors.New("unknown method")
+	return smbResult{}, errors.New("unknown method")
 }
 
 // splitAccount sépare « DOMAINE\nom » quand le domaine n'est pas donné à part.
@@ -270,6 +363,29 @@ type guardedConn struct {
 	ctx     context.Context
 	timeout time.Duration
 	pending []byte // message contrôlé, pas encore remis en entier
+	// guest : le serveur a ouvert une session d'invité ou anonyme. Écrit par
+	// la goroutine de réception de la bibliothèque.
+	guest atomic.Bool
+}
+
+// Indicateurs de la réponse à SESSION_SETUP (MS-SMB2 2.2.6).
+const (
+	smb2SessionFlagGuest = 0x0001
+	smb2SessionFlagNull  = 0x0002
+)
+
+// noteSession relève, dans la réponse qui ouvre la session, que le serveur
+// l'a rabattue en « invité ». go-smb2 lit cet indicateur sans le rendre.
+func (c *guardedConn) noteSession(b []byte) {
+	if len(b) < smb2HeaderLen+4 || string(b[:4]) != "\xfeSMB" {
+		return // message chiffré : la session est déjà ouverte
+	}
+	if le.Uint16(b[12:]) != smb2SessionSetup || le.Uint32(b[8:]) != 0 {
+		return
+	}
+	if le.Uint16(b[smb2HeaderLen+2:])&(smb2SessionFlagGuest|smb2SessionFlagNull) != 0 {
+		c.guest.Store(true)
+	}
 }
 
 func (c *guardedConn) Write(b []byte) (int, error) {
@@ -295,6 +411,7 @@ func (c *guardedConn) Read(p []byte) (int, error) {
 		if !validSMB2Message(msg[4:]) {
 			return 0, errNotSMB2
 		}
+		c.noteSession(msg[4:])
 		c.pending = msg
 	}
 	n := copy(p, c.pending)
@@ -324,11 +441,13 @@ func validSMB2Message(b []byte) bool {
 	}
 }
 
-// viaLibrary ouvre une session NTLM et liste les partages.
-func (t *smbTarget) viaLibrary(ctx context.Context, domain, user, password string) (list []model.Share, err error) {
+// viaLibrary ouvre une session NTLM et liste les partages. guest signale que
+// le serveur a ouvert une session d'invité au lieu de celle du compte. pass,
+// s'il est donné, reçoit le verdict de l'ouverture de session.
+func (t *smbTarget) viaLibrary(ctx context.Context, domain, user, password string, pass *gatePass) (list []model.Share, guest bool, err error) {
 	raw, err := dial(ctx, t.address, t.opts.Timeout)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	conn := &guardedConn{Conn: raw, ctx: ctx, timeout: t.opts.Timeout}
 	defer conn.Close()
@@ -338,21 +457,32 @@ func (t *smbTarget) viaLibrary(ctx context.Context, domain, user, password strin
 	defer func() {
 		if r := recover(); r != nil {
 			crashlog.Report("partages SMB", fmt.Sprintf("panique : %v", r), string(debug.Stack()))
-			list, err = nil, errLibraryPanic
+			list, guest, err = nil, false, errLibraryPanic
 		}
 	}()
 
 	d := &smb2.Dialer{Initiator: &smb2.NTLMInitiator{User: user, Password: password, Domain: domain}}
 	sess, err := d.DialContext(ctx, conn)
+	guest = err == nil && conn.guest.Load()
+	switch {
+	case guest:
+		pass.verdict(logonUnknown) // un serveur qui rabat en « invité » ne dit rien du compte
+	case err == nil:
+		pass.verdict(logonAccepted)
+	case classifySMB(err, password) == smbErrLogonFailure:
+		pass.verdict(logonRefused)
+	default:
+		pass.verdict(logonUnknown)
+	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	sess = sess.WithContext(ctx)
 	defer sess.Logoff()
 
 	list, err = t.enumLibrary(ctx, sess)
 	if err != nil {
-		return nil, err
+		return nil, guest, err
 	}
 	list = finishShares(list)
 	if t.opts.TestAccess {
@@ -368,7 +498,7 @@ func (t *smbTarget) viaLibrary(ctx context.Context, domain, user, password strin
 			list[i].Access = t.accessLibrary(ctx, sess, list[i].Name)
 		}
 	}
-	return list, nil
+	return list, guest, nil
 }
 
 // filePipe adapte un tube nommé de go-smb2 : les lectures et écritures se

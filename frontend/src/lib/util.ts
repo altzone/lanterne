@@ -187,9 +187,14 @@ export function macKind(d: Device): MacKind {
   return d.isGateway || !CLIENT_TYPES.has(d.type || "unknown") ? "local" : "private";
 }
 
-/** Partage lisible par n'importe qui : obtenu sans identité et dont le contenu se laisse lister. */
+/**
+ * Partage lisible par n'importe qui : son contenu se laisse lister sans
+ * identité. Le second cas couvre les fiches enregistrées avant que chaque
+ * partage porte la marque.
+ */
 export function isOpenShare(scan: ShareScan | undefined, sh: Share): boolean {
-  return (scan?.auth === "guest" || scan?.auth === "anonymous") && sh.access === "read" && sh.kind !== "ipc";
+  if (sh.kind === "ipc") return false;
+  return !!sh.guest || ((scan?.auth === "guest" || scan?.auth === "anonymous") && sh.access === "read");
 }
 
 export function openShares(d: Device): Share[] {

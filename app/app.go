@@ -62,6 +62,8 @@ type App struct {
 	demo     atomic.Bool
 	// dataProblems : fichiers de données trouvés illisibles au lancement.
 	dataProblems []model.DataProblem
+	// live remplace engine.Live dans les essais.
+	live func(ip string) (model.Device, bool)
 
 	mu          sync.Mutex
 	pings       map[string]context.CancelFunc
@@ -387,24 +389,69 @@ func validSSHUser(user string) bool {
 	return true
 }
 
-// OpenShare ouvre un hôte, ou l'un de ses partages, dans l'Explorateur.
+// OpenShare ouvre un partage de fichiers d'un appareil dans l'Explorateur.
+//
+// L'Explorateur présente la session Windows de l'utilisateur à l'hôte qu'il
+// ouvre. Il n'est donc lancé que vers un partage relevé sur un appareil qu'un
+// scan de cette session a vu à cette adresse, sur un réseau local : jamais
+// vers une adresse de la démonstration ou d'un scan ancien, où un autre
+// appareil peut répondre aujourd'hui.
 func (a *App) OpenShare(ip, share string) error {
-	if net.ParseIP(ip) == nil {
+	addr, err := netip.ParseAddr(strings.TrimSpace(ip))
+	if err != nil || addr.Zone() != "" {
 		return errors.New("adresse invalide")
 	}
-	path := `\\` + ip
-	if share != "" {
-		if len(share) > 80 || strings.ContainsAny(share, "\\/:*?\"<>|") || strings.TrimSpace(share) != share || strings.Trim(share, ".") == "" {
-			return errors.New("nom de partage invalide")
-		}
-		for _, r := range share {
-			if r < 0x20 || r == 0x7f {
-				return errors.New("nom de partage invalide")
-			}
-		}
-		path += `\` + share
+	addr = addr.Unmap()
+	if !validShareName(share) {
+		return errors.New("nom de partage invalide")
 	}
-	return a.platform.Launch("explorer.exe", path)
+	if a.demo.Load() {
+		return errors.New("les appareils de la démonstration n'existent pas : il n'y a rien à ouvrir")
+	}
+	if !shares.IsPrivateAddr(addr) {
+		return errors.New("cette adresse n'est pas celle d'un réseau local")
+	}
+	lookup := a.live
+	if lookup == nil {
+		lookup = a.engine.Live
+	}
+	d, ok := lookup(addr.String())
+	if !ok {
+		return errors.New("cet appareil n'a pas été vu par un scan depuis le lancement de Lanterne : relancez un scan avant d'ouvrir ses partages")
+	}
+	if !hasOpenableShare(d.Shares, share) {
+		return errors.New("ce partage n'a pas été relevé sur cet appareil, ou ne s'ouvre pas comme un dossier")
+	}
+	return a.platform.Launch("explorer.exe", `\\`+shares.UNCHost(addr)+`\`+share)
+}
+
+// validShareName écarte ce qui ne peut pas être un nom de partage, et ce qui
+// sortirait du chemin « \\hôte\partage ».
+func validShareName(share string) bool {
+	if share == "" || len(share) > 80 || strings.ContainsAny(share, "\\/:*?\"<>|") ||
+		strings.TrimSpace(share) != share || strings.Trim(share, ".") == "" {
+		return false
+	}
+	for _, r := range share {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// hasOpenableShare cherche le partage, tel que le scan l'a nommé, parmi ceux
+// qui s'ouvrent comme un dossier.
+func hasOpenableShare(scan *model.ShareScan, name string) bool {
+	if scan == nil {
+		return false
+	}
+	for _, s := range scan.Shares {
+		if s.Name == name && shares.Openable(s) {
+			return true
+		}
+	}
+	return false
 }
 
 // WakeOnLAN envoie un paquet magique à une adresse MAC.

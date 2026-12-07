@@ -90,6 +90,14 @@ func (d *desktop) Launch(name string, args ...string) error {
 		// premier « ssh » venu, à commencer par celui du dossier courant.
 		cmd = exec.Command(systemProgram("cmd.exe"), append([]string{"/d", "/c", "start", "Lanterne SSH", ssh}, args...)...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	} else if name == "explorer.exe" {
+		exe := systemProgram(name)
+		line, err := explorerLine(exe, args)
+		if err != nil {
+			return err
+		}
+		cmd = exec.Command(exe)
+		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: line}
 	} else {
 		cmd = exec.Command(systemProgram(name), args...)
 	}
@@ -101,6 +109,23 @@ func (d *desktop) Launch(name string, args ...string) error {
 	}
 	go cmd.Wait()
 	return nil
+}
+
+// explorerLine compose la ligne de commande de l'Explorateur. Il découpe la
+// sienne aux virgules, qu'un nom de partage peut contenir (« \\nas\a,/select »
+// serait lu comme deux arguments) : chaque chemin est donc mis entre
+// guillemets, ce que Go ne fait de lui-même que s'il contient une espace.
+func explorerLine(exe string, paths []string) (string, error) {
+	line := `"` + exe + `"`
+	for _, p := range paths {
+		// Un guillemet fermerait ceux-ci ; une barre oblique inversée finale
+		// l'échapperait.
+		if p == "" || strings.Contains(p, `"`) || strings.HasSuffix(p, `\`) {
+			return "", errors.New("chemin invalide")
+		}
+		line += ` "` + p + `"`
+	}
+	return line, nil
 }
 
 // systemProgram rend le chemin complet d'un programme de Windows (cmd.exe,

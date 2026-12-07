@@ -109,6 +109,30 @@ func currentUser() string {
 	return currentUserName
 }
 
+var (
+	domainJoinedOnce sync.Once
+	domainJoinedYes  bool
+)
+
+// domainJoined indique si ce poste est membre d'un domaine : un compte sans
+// domaine saisi dans les réglages y est alors complété par celui du poste, et
+// ses échecs se comptent sur le contrôleur. La réponse vient du système
+// local, sans interroger d'annuaire.
+func domainJoined() bool {
+	domainJoinedOnce.Do(func() {
+		var name *uint16
+		var status uint32
+		if err := windows.NetGetJoinInformation(nil, &name, &status); err != nil {
+			return
+		}
+		if name != nil {
+			windows.NetApiBufferFree((*byte)(unsafe.Pointer(name)))
+		}
+		domainJoinedYes = status == windows.NetSetupDomainName
+	})
+	return domainJoinedYes
+}
+
 // abandon demande à la goroutine de s'arrêter dès que l'appel en cours rend
 // la main.
 func (st *sessionState) abandon() {

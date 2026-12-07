@@ -98,31 +98,123 @@ func TestOpenWeb(t *testing.T) {
 	}
 }
 
+// nasShares : ce qu'un scan a relevé sur le NAS des essais.
+func nasShares() *model.ShareScan {
+	smb := func(name, kind string) model.Share {
+		return model.Share{Protocol: model.ShareSMB, Name: name, Kind: kind}
+	}
+	return &model.ShareScan{Auth: model.ShareAuthSession, Shares: []model.Share{
+		smb("Dossier public de Claire", model.ShareKindDisk),
+		smb("Photos, vacances=2024", model.ShareKindDisk),
+		smb("Sauvegardes", model.ShareKindTimeMachine),
+		smb("Laser du bureau", model.ShareKindPrinter),
+		smb("IPC$", model.ShareKindIPC),
+		smb("COM1", model.ShareKindDevice),
+		{Protocol: model.ShareAFP, Name: "Volume AFP", Kind: model.ShareKindDisk},
+	}}
+}
+
+// seenLive fait passer des appareils pour vus par un scan de cette session.
+func seenLive(a *App, devices ...model.Device) {
+	a.live = func(ip string) (model.Device, bool) {
+		for _, d := range devices {
+			if d.IP == ip {
+				return d, true
+			}
+		}
+		return model.Device{}, false
+	}
+}
+
 func TestOpenShare(t *testing.T) {
 	a, p := newApp(t)
-	if err := a.OpenShare("192.168.1.5", ""); err != nil {
-		t.Fatal(err)
+	seenLive(a,
+		model.Device{IP: "192.168.1.5", Shares: nasShares()},
+		model.Device{IP: "fd00::5", Shares: nasShares()},
+		model.Device{IP: "8.8.8.8", Shares: nasShares()},
+		model.Device{IP: "fe80::5%eth0", Shares: nasShares()},
+		model.Device{IP: "192.168.1.6"},
+	)
+	opened := []struct{ ip, share, want string }{
+		{"192.168.1.5", "Dossier public de Claire", `\\192.168.1.5\Dossier public de Claire`},
+		{"192.168.1.5", "Photos, vacances=2024", `\\192.168.1.5\Photos, vacances=2024`},
+		{"192.168.1.5", "Sauvegardes", `\\192.168.1.5\Sauvegardes`},
+		{" 192.168.1.5 ", "Sauvegardes", `\\192.168.1.5\Sauvegardes`},
+		{"::ffff:192.168.1.5", "Sauvegardes", `\\192.168.1.5\Sauvegardes`},
+		{"fd00::5", "Sauvegardes", `\\fd00--5.ipv6-literal.net\Sauvegardes`},
 	}
-	if err := a.OpenShare("192.168.1.5", "Dossier public de Claire"); err != nil {
-		t.Fatal(err)
-	}
-	want := [][]string{{"explorer.exe", `\\192.168.1.5`}, {"explorer.exe", `\\192.168.1.5\Dossier public de Claire`}}
-	for i, w := range want {
-		if strings.Join(p.launches[i], "|") != strings.Join(w, "|") {
-			t.Errorf("lancement %d : %q, attendu %q", i, p.launches[i], w)
+	for _, c := range opened {
+		if err := a.OpenShare(c.ip, c.share); err != nil {
+			t.Fatalf("OpenShare(%q, %q) : %v", c.ip, c.share, err)
+		}
+		if got := p.launches[len(p.launches)-1]; len(got) != 2 || got[0] != "explorer.exe" || got[1] != c.want {
+			t.Errorf("OpenShare(%q, %q) : %q, attendu explorer.exe %q", c.ip, c.share, got, c.want)
 		}
 	}
+
 	n := len(p.launches)
-	for _, bad := range []string{`..\..\Windows`, `a/b`, `a\b`, "nom\x00", `a"b`, "..", " espace", strings.Repeat("x", 81), "a|b", "a:b"} {
-		if a.OpenShare("192.168.1.5", bad) == nil {
-			t.Errorf("OpenShare(%q) aurait dû être refusé", bad)
-		}
+	refused := []struct{ why, ip, share string }{
+		{"hôte sans partage nommé", "192.168.1.5", ""},
+		{"imprimante partagée", "192.168.1.5", "Laser du bureau"},
+		{"canal IPC$", "192.168.1.5", "IPC$"},
+		{"périphérique", "192.168.1.5", "COM1"},
+		{"volume AFP", "192.168.1.5", "Volume AFP"},
+		{"partage jamais relevé", "192.168.1.5", "C$"},
+		{"autre casse que celle relevée", "192.168.1.5", "sauvegardes"},
+		{"appareil sans partage", "192.168.1.6", "Sauvegardes"},
+		{"appareil jamais vu", "192.168.1.7", "Sauvegardes"},
+		{"adresse publique", "8.8.8.8", "Sauvegardes"},
+		{"nom d'hôte", "nas.lan", "Sauvegardes"},
+		{"adresse avec zone", "fe80::5%eth0", "Sauvegardes"},
 	}
-	if a.OpenShare("nas.lan", "public") == nil {
-		t.Error("seule une adresse IP est acceptée")
+	for _, bad := range []string{`..\..\Windows`, `a/b`, `a\b`, "nom\x00", `a"b`, "..", " espace", strings.Repeat("x", 81), "a|b", "a:b"} {
+		refused = append(refused, struct{ why, ip, share string }{"nom invalide", "192.168.1.5", bad})
+	}
+	for _, c := range refused {
+		if a.OpenShare(c.ip, c.share) == nil {
+			t.Errorf("%s : OpenShare(%q, %q) aurait dû être refusé", c.why, c.ip, c.share)
+		}
 	}
 	if len(p.launches) != n {
-		t.Error("une demande refusée a tout de même lancé un programme")
+		t.Errorf("une demande refusée a tout de même lancé un programme : %q", p.launches[n:])
+	}
+}
+
+// Dans la démonstration ou un scan rouvert depuis l'historique, les adresses
+// affichées ne désignent pas forcément l'appareil qui y répond aujourd'hui :
+// l'Explorateur n'est pas lancé.
+func TestOpenShareNeedsALiveScan(t *testing.T) {
+	a, p := newApp(t)
+	if err := a.LoadDemo(); err != nil {
+		t.Fatal(err)
+	}
+	tried := 0
+	for _, d := range a.GetDevices() {
+		if d.Shares == nil {
+			continue
+		}
+		for _, s := range d.Shares.Shares {
+			if s.Protocol != model.ShareSMB || s.Kind != model.ShareKindDisk {
+				continue
+			}
+			tried++
+			if err := a.OpenShare(d.IP, s.Name); err == nil {
+				t.Errorf("démonstration : \\\\%s\\%s a été ouvert", d.IP, s.Name)
+			}
+			// Même sans le drapeau de démonstration, la liste n'a pas été
+			// scannée pendant cette session.
+			a.demo.Store(false)
+			if err := a.OpenShare(d.IP, s.Name); err == nil {
+				t.Errorf("liste rouverte : \\\\%s\\%s a été ouvert", d.IP, s.Name)
+			}
+			a.demo.Store(true)
+		}
+	}
+	if tried == 0 {
+		t.Fatal("la démonstration ne montre aucun partage SMB : l'essai ne vérifie rien")
+	}
+	if len(p.launches) != 0 {
+		t.Errorf("programme lancé : %q", p.launches)
 	}
 }
 

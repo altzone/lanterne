@@ -67,6 +67,25 @@ func TestToastVerdict(t *testing.T) {
 	}
 }
 
+func TestExplorerLine(t *testing.T) {
+	const exe = `C:\Windows\explorer.exe`
+	for path, want := range map[string]string{
+		`\\192.168.1.5\Public`:                `"C:\Windows\explorer.exe" "\\192.168.1.5\Public"`,
+		`\\192.168.1.5\Photos, vacances=2024`: `"C:\Windows\explorer.exe" "\\192.168.1.5\Photos, vacances=2024"`,
+		`\\192.168.1.5\a,/select,b`:           `"C:\Windows\explorer.exe" "\\192.168.1.5\a,/select,b"`,
+	} {
+		got, err := explorerLine(exe, []string{path})
+		if err != nil || got != want {
+			t.Errorf("%q : %q, %v ; attendu %q", path, got, err, want)
+		}
+	}
+	for _, bad := range []string{"", `\\nas\a" /e,"C:\`, `\\nas\partage\`} {
+		if got, err := explorerLine(exe, []string{bad}); err == nil {
+			t.Errorf("%q accepté : %q", bad, got)
+		}
+	}
+}
+
 func TestFits(t *testing.T) {
 	cases := []struct {
 		areaW, areaH int

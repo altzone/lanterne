@@ -27,6 +27,7 @@ import (
 	"github.com/altzone/lanterne/internal/nmap"
 	"github.com/altzone/lanterne/internal/oui"
 	"github.com/altzone/lanterne/internal/portscan"
+	"github.com/altzone/lanterne/internal/shares"
 	"github.com/altzone/lanterne/internal/store"
 )
 
@@ -109,6 +110,20 @@ func (e *Engine) Refreshable(targets string) bool {
 	return !e.loaded && len(e.devices) > 0 && e.state.Targets == targets
 }
 
+// Live retourne la fiche de l'appareil qu'un scan de cette session a vu à
+// cette adresse. ok est faux pour une liste rouverte depuis l'historique ou
+// la démonstration, et pour un appareil absent : rien ne dit alors qui
+// répond aujourd'hui à cette adresse.
+func (e *Engine) Live(ip string) (model.Device, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	d := e.devices[ip]
+	if e.loaded || d == nil || !d.Online || d.Status == model.StatusGone {
+		return model.Device{}, false
+	}
+	return cloneDevice(d), true
+}
+
 // Devices retourne une copie de toutes les fiches, triées par adresse.
 func (e *Engine) Devices() []model.Device {
 	e.mu.Lock()
@@ -184,6 +199,8 @@ type scan struct {
 	probed  atomic.Int64
 	done    atomic.Int64
 	nmapSem chan struct{}
+	// accountGate évite de verrouiller le compte des partages (nil : sans objet).
+	accountGate *shares.AccountGate
 }
 
 // Start lance un scan. Retourne une erreur si un scan est déjà en cours ou
@@ -235,6 +252,7 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 		sc.network = netinfo.Default(nets)
 	}
 	sc.links = arpLinks(nets, sc.network)
+	sc.accountGate = shares.NewAccountGate(shares.Options{Domain: settings.Shares.Domain, User: settings.Shares.User})
 	sc.ports, err = portscan.Ports(profile, "")
 	if err != nil {
 		return e.State(), err

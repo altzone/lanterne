@@ -685,6 +685,10 @@ const dict: Record<string, Entry> = {
   "shareerr.logon_failure": ["identifiants refusés", "credentials rejected"],
   "shareerr.timeout": ["pas de réponse dans le délai", "no answer in time"],
   "shareerr.public_address": ["adresse publique : ni la session ni le compte n'ont été présentés", "public address: neither the session nor the account was presented"],
+  "shareerr.account_skipped": [
+    "le compte des réglages n'a pas été présenté : d'autres appareils venaient de le refuser, et insister pourrait le verrouiller",
+    "the account from the settings was not presented: other devices had just rejected it, and insisting could lock it out",
+  ],
   "shareerr.login_required": ["un compte est exigé", "an account is required"],
   "shareerr.login_refused": ["connexion refusée", "login refused"],
   "shareerr.error": ["erreur", "error"],

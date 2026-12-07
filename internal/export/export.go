@@ -154,8 +154,12 @@ func shareList(d *model.Device) string {
 
 // openShare indique un partage que n'importe qui peut lire.
 func openShare(scan *model.ShareScan, sh model.Share) bool {
-	return scan != nil && (scan.Auth == model.ShareAuthGuest || scan.Auth == model.ShareAuthAnonymous) &&
-		sh.Access == model.ShareAccessRead && sh.Kind != model.ShareKindIPC
+	if sh.Kind == model.ShareKindIPC {
+		return false
+	}
+	// Second cas : fiches enregistrées avant que chaque partage porte la marque.
+	return sh.Guest || scan != nil && (scan.Auth == model.ShareAuthGuest || scan.Auth == model.ShareAuthAnonymous) &&
+		sh.Access == model.ShareAccessRead
 }
 
 func macKind(d *model.Device, l labels) string {

@@ -111,3 +111,35 @@ func TestExportCarriesNoCredentials(t *testing.T) {
 		t.Error("l'export a modifié les fiches d'origine")
 	}
 }
+
+// Un partage est « ouvert » quand son contenu se lit sans identité, quelle
+// que soit la méthode qui a obtenu la liste.
+func TestOpenShare(t *testing.T) {
+	share := func(kind, access string, guest bool) model.Share {
+		return model.Share{Protocol: model.ShareSMB, Name: "x", Kind: kind, Access: access, Guest: guest}
+	}
+	session := &model.ShareScan{Auth: model.ShareAuthSession}
+	guest := &model.ShareScan{Auth: model.ShareAuthGuest}
+	anonymous := &model.ShareScan{Auth: model.ShareAuthAnonymous}
+	cases := []struct {
+		name string
+		scan *model.ShareScan
+		sh   model.Share
+		want bool
+	}{
+		{"liste par la session, lisible sans identité", session, share(model.ShareKindDisk, model.ShareAccessRead, true), true},
+		{"liste par la session, réservé", session, share(model.ShareKindDisk, model.ShareAccessRead, false), false},
+		{"canal IPC$", session, share(model.ShareKindIPC, model.ShareAccessRead, true), false},
+		{"fiche ancienne, invité", guest, share(model.ShareKindDisk, model.ShareAccessRead, false), true},
+		{"fiche ancienne, anonyme", anonymous, share(model.ShareKindDisk, model.ShareAccessRead, false), true},
+		{"fiche ancienne, accès refusé", guest, share(model.ShareKindDisk, model.ShareAccessDenied, false), false},
+		{"fiche ancienne, accès non testé", guest, share(model.ShareKindDisk, "", false), false},
+		{"fiche ancienne, canal IPC$", guest, share(model.ShareKindIPC, model.ShareAccessRead, false), false},
+		{"sans scan", nil, share(model.ShareKindDisk, model.ShareAccessRead, false), false},
+	}
+	for _, c := range cases {
+		if got := openShare(c.scan, c.sh); got != c.want {
+			t.Errorf("%s : %v, attendu %v", c.name, got, c.want)
+		}
+	}
+}

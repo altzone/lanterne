@@ -490,3 +490,166 @@ func TestSambaPublicAddressGuest(t *testing.T) {
 	// Session invité : le partage réservé au compte reste fermé.
 	wantShare(t, scan, "prive", model.ShareKindDisk, "Réservé au compte", model.ShareAccessDenied, false)
 }
+
+// guestMarks donne les partages marqués lisibles sans identité.
+func guestMarks(scan *model.ShareScan) string {
+	var names []string
+	for _, s := range scan.Shares {
+		if s.Guest {
+			names = append(names, s.Name)
+		}
+	}
+	return strings.Join(names, ",")
+}
+
+// Liste obtenue avec le compte sur un serveur qui admet l'invité : les
+// partages ouverts à tous sont marqués, celui réservé au compte ne l'est pas.
+func TestSambaGuestViewWithAccount(t *testing.T) {
+	srv := startSamba(t, "   map to guest = Bad User")
+	scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{
+		User: srv.user, Password: sambaPassword, TryGuest: true, TestAccess: true,
+	}))
+	if err != nil || scan == nil || scan.Auth != model.ShareAuthAccount {
+		t.Fatalf("SMB = %+v, %v", scan, err)
+	}
+	wantShare(t, scan, "prive", model.ShareKindDisk, "Réservé au compte", model.ShareAccessRead, false)
+	if got := guestMarks(scan); got != "public,vide,cache$" {
+		t.Errorf("partages marqués : %q", got)
+	}
+
+	// Liste obtenue sans identité : mêmes marques.
+	scan, err = SMB(context.Background(), "127.0.0.1", sambaOpts(Options{TryGuest: true, TestAccess: true}))
+	if err != nil || scan == nil || scan.Auth != model.ShareAuthGuest {
+		t.Fatalf("invité : %+v, %v", scan, err)
+	}
+	if got := guestMarks(scan); got != "public,vide,cache$" {
+		t.Errorf("invité, partages marqués : %q", got)
+	}
+
+	// L'invité n'est pas demandé, ou l'accès n'est pas testé : rien n'est affirmé.
+	for _, o := range []Options{
+		{User: srv.user, Password: sambaPassword, TestAccess: true},
+		{User: srv.user, Password: sambaPassword, TryGuest: true},
+	} {
+		scan, err = SMB(context.Background(), "127.0.0.1", sambaOpts(o))
+		if err != nil || scan == nil || scan.Auth != model.ShareAuthAccount {
+			t.Fatalf("SMB = %+v, %v", scan, err)
+		}
+		if got := guestMarks(scan); got != "" {
+			t.Errorf("partages marqués sans vérification : %q", got)
+		}
+	}
+}
+
+// Serveur qui refuse l'invité mais admet la session anonyme : c'est elle qui
+// montre ce qui se lit sans identité.
+func TestSambaGuestViewAnonymous(t *testing.T) {
+	srv := startSamba(t, "   map to guest = Never")
+	scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{
+		User: srv.user, Password: sambaPassword, TryGuest: true, TestAccess: true,
+	}))
+	if err != nil || scan == nil || scan.Auth != model.ShareAuthAccount {
+		t.Fatalf("SMB = %+v, %v", scan, err)
+	}
+	if got := guestMarks(scan); got != "public,vide,cache$" {
+		t.Errorf("partages marqués : %q", got)
+	}
+}
+
+// Serveur fermé aux inconnus : rien n'est marqué.
+func TestSambaGuestViewClosed(t *testing.T) {
+	srv := startSamba(t, "   map to guest = Never\n   restrict anonymous = 2")
+	scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{
+		User: srv.user, Password: sambaPassword, TryGuest: true, TestAccess: true,
+	}))
+	if err != nil || scan == nil || scan.Auth != model.ShareAuthAccount || len(scan.Errors) != 0 {
+		t.Fatalf("SMB = %+v, %v", scan, err)
+	}
+	if got := guestMarks(scan); got != "" {
+		t.Errorf("partages marqués : %q", got)
+	}
+}
+
+// Compte que le serveur ne connaît pas et qu'il rabat en « invité » : la
+// session est annoncée pour ce qu'elle est, sans le nom du compte, et la
+// garde n'en tire ni acceptation ni refus.
+func TestSambaAccountMappedToGuest(t *testing.T) {
+	startSamba(t, "   map to guest = Bad User")
+	gate := newAccountGate()
+	const password = "Sans-Importance-8842"
+	scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{
+		Domain: "SOCIETE", User: "inconnu-de-ce-serveur", Password: password, TestAccess: true, Gate: gate,
+	}))
+	if err != nil || scan == nil {
+		t.Fatalf("SMB = %+v, %v", scan, err)
+	}
+	if scan.Auth != model.ShareAuthGuest || scan.User != "" || len(scan.Errors) != 0 {
+		t.Fatalf("auth = %q, user = %q, erreurs = %v", scan.Auth, scan.User, scan.Errors)
+	}
+	wantShare(t, scan, "prive", model.ShareKindDisk, "Réservé au compte", model.ShareAccessDenied, false)
+	if got := guestMarks(scan); got != "public,vide,cache$" {
+		t.Errorf("partages marqués : %q", got)
+	}
+	noSecret(t, scan, password)
+	if accepted, closed := gate.state(); accepted || closed || gate.refused != 0 {
+		t.Errorf("garde : accepté=%v, fermée=%v, refus=%d", accepted, closed, gate.refused)
+	}
+}
+
+// Mot de passe refusé : après trois hôtes, le compte n'est plus présenté —
+// même le bon mot de passe n'aboutirait plus, preuve que rien n'est envoyé.
+func TestSambaGateStopsAfterRefusals(t *testing.T) {
+	srv := startSamba(t, "   map to guest = Never\n   restrict anonymous = 2")
+	gate := newAccountGate()
+	const wrong = "Mauvais-Mot-De-Passe-5521"
+	for i := 0; i < accountRefusals; i++ {
+		scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{User: srv.user, Password: wrong, Gate: gate}))
+		if err != nil || scan == nil || len(scan.Errors) != 1 || scan.Errors[0] != "smb: logon_failure" {
+			t.Fatalf("hôte %d : %+v, %v", i+1, scan, err)
+		}
+	}
+	if !gate.Closed() {
+		t.Fatal("la garde est restée ouverte")
+	}
+	scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{User: srv.user, Password: sambaPassword, Gate: gate}))
+	if err != nil || scan == nil {
+		t.Fatalf("SMB = %+v, %v", scan, err)
+	}
+	if scan.Auth != "" || len(scan.Shares) != 0 || len(scan.Errors) != 1 || scan.Errors[0] != smbErrAccountSkipped {
+		t.Fatalf("le compte a été présenté malgré la garde : %+v", scan)
+	}
+
+	// Les méthodes sans compte restent essayées, et l'hôte dit que le compte
+	// ne lui a pas été présenté.
+	scan, err = SMB(context.Background(), "127.0.0.1", sambaOpts(Options{User: srv.user, Password: sambaPassword, TryGuest: true, Gate: gate}))
+	if err != nil || scan == nil {
+		t.Fatalf("SMB = %+v, %v", scan, err)
+	}
+	if got := strings.Join(scan.Errors, " | "); got != "smb: account_skipped | smb: access_denied" {
+		t.Errorf("erreurs = %q", got)
+	}
+}
+
+// Compte accepté par un hôte : plus aucune limite, les refus d'autres hôtes
+// ne ferment rien.
+func TestSambaGateOpensOnAcceptance(t *testing.T) {
+	srv := startSamba(t, "   map to guest = Never\n   restrict anonymous = 2")
+	gate := newAccountGate()
+	scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{User: srv.user, Password: sambaPassword, Gate: gate}))
+	if err != nil || scan == nil || scan.Auth != model.ShareAuthAccount {
+		t.Fatalf("SMB = %+v, %v", scan, err)
+	}
+	if accepted, _ := gate.state(); !accepted {
+		t.Fatal("l'acceptation n'a pas été relevée")
+	}
+	const wrong = "Mauvais-Mot-De-Passe-5521"
+	for i := 0; i < 2*accountRefusals; i++ {
+		scan, err := SMB(context.Background(), "127.0.0.1", sambaOpts(Options{User: srv.user, Password: wrong, Gate: gate}))
+		if err != nil || scan == nil || len(scan.Errors) != 1 || scan.Errors[0] != "smb: logon_failure" {
+			t.Fatalf("hôte %d : %+v, %v", i+1, scan, err)
+		}
+	}
+	if gate.Closed() {
+		t.Error("la garde s'est fermée après une acceptation")
+	}
+}

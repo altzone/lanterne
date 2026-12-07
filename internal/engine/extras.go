@@ -31,6 +31,7 @@ func (e *Engine) scanShares(ctx context.Context, sc *scan, key, ip string, open 
 	opts := shares.Options{
 		Domain: s.Domain, User: s.User, Password: s.Password,
 		UseSession: s.UseSession, TryGuest: s.TryGuest, TestAccess: s.TestAccess,
+		Gate: sc.accountGate,
 	}
 	var res *model.ShareScan
 	var smbName, afpName string
