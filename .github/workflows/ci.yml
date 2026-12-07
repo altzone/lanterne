@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Formatage
+        run: |
+          files="$(gofmt -l . | grep -v '^frontend/' || true)"
+          if [ -n "$files" ]; then echo "À formater avec gofmt :"; echo "$files"; exit 1; fi
+      - name: Analyse statique
+        run: |
+          go vet ./...
+          GOOS=windows GOARCH=amd64 go vet ./...
+          GOOS=windows GOARCH=arm64 go vet ./...
+      # Les données de la base de connaissances sont validées par ces tests :
+      # une clé de vendors.tsv qui ne correspond à rien dans le registre échoue.
+      - name: Tests
+        run: go test ./...
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: amd64
+          - os: windows-11-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      # Sur un vrai Windows : appels au système, sockets, DPAPI, et un scan
+      # complet limité à l'adresse de la machine (TestScanSelf).
+      - name: Tests
+        run: go test ./... -count=1
+      - name: Scan du poste
+        run: go test ./internal/engine -run TestScanSelf -count=1 -v
+      - name: Construction
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          wails build -platform windows/${{ matrix.arch }} -skipbindings -s
+          Get-ChildItem build/bin
+      # Le diagnostic éprouve ARP, ICMP, sockets, chiffrement et protocoles
+      # d'annonce. Le balayage du sous-réseau et les questions au routeur sont
+      # laissés de côté : le réseau de la machine d'intégration n'est pas le nôtre.
+      - name: Diagnostic
+        env:
+          LANTERNE_DIAG_SKIP: sweep,gateway,shares,notify
+        run: |
+          $exe = (Get-ChildItem build/bin/*.exe | Select-Object -First 1).FullName
+          $report = Join-Path $env:RUNNER_TEMP "diagnostic-${{ matrix.arch }}.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList '--diag', $report -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "le diagnostic ne se termine pas" }
+          if (Test-Path $report) { Get-Content $report -Encoding UTF8 } else { throw "aucun rapport produit" }
+          $crash = Join-Path $env:APPDATA 'Lanterne\crash.log'
+          if ((Test-Path $crash) -and (Get-Item $crash).Length -gt 0) {
+            Get-Content $crash -Encoding UTF8
+            throw "arrêt anormal pendant le diagnostic"
+          }
+          # 0 : tout est bon ; 1 : au moins une vérification en échec (lue dans le rapport).
+          if ($p.ExitCode -notin 0, 1) { throw "code de sortie inattendu : $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lanterne-windows-${{ matrix.arch }}
+          path: |
+            build/bin/*.exe
+            ${{ runner.temp }}/diagnostic-${{ matrix.arch }}.txt
+          if-no-files-found: warn

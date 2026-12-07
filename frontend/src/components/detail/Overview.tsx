@@ -37,8 +37,11 @@ function MetaForm({ d }: { d: Device }) {
   // Une correction enregistrée peut être généralisée au constructeur ou au modèle.
   const saved = d.meta?.typeOverride ?? "";
   const canVendor = d.macInfo?.kind === "universal" && !!d.macInfo.vendor && !!d.vendor;
+  // Portées déjà généralisées pour ce type, le temps que la fiche reste ouverte.
+  const [learned, setLearned] = useState<string[]>([]);
+  useEffect(() => setLearned([]), [d.id, saved]);
   const learn = async (scope: "vendor" | "model") => {
-    await run(api.learnType(d.key, scope, saved), t("learn.done"));
+    if ((await run(api.learnType(d.key, scope, saved), t("learn.done"))) !== undefined) setLearned((l) => [...l, scope]);
   };
 
   return (
@@ -68,12 +71,14 @@ function MetaForm({ d }: { d: Device }) {
         <p className="learn field-wide">
           <span className="dim">{t("learn.intro")}</span>
           {canVendor && (
-            <button type="button" className="link" onClick={() => void learn("vendor")}>
+            <button type="button" className="link" disabled={learned.includes("vendor")} onClick={() => void learn("vendor")}>
+              {learned.includes("vendor") && "✓ "}
               {t("learn.vendor", { v: d.vendor ?? "" })}
             </button>
           )}
           {d.model && (
-            <button type="button" className="link" onClick={() => void learn("model")}>
+            <button type="button" className="link" disabled={learned.includes("model")} onClick={() => void learn("model")}>
+              {learned.includes("model") && "✓ "}
               {t("learn.model", { m: d.model })}
             </button>
           )}

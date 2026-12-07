@@ -177,6 +177,7 @@ button {
   gap: 4px;
 }
 .link:hover { text-decoration: underline; }
+.link:disabled { color: var(--text-dim); cursor: default; text-decoration: none; }
 .link-danger { color: var(--text-dim); }
 .link-danger:hover { color: var(--danger); }
 
