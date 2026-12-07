@@ -1178,6 +1178,7 @@ button.dev-chip:hover { border-color: var(--border-strong); background: var(--su
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 14px 10px 18px; }
 .modal-head h3 { font: 600 15px var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal-body { padding: 4px 18px 18px; overflow: auto; }
+.tool-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .reset-list { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 4px; list-style: disc; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
 .ping-now { display: flex; align-items: baseline; gap: 12px; min-height: 40px; }

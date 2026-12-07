@@ -50,7 +50,9 @@ L'exécutable n'est pas signé : au premier lancement, Windows peut afficher « 
 Compléments facultatifs :
 
 - **[Npcap](https://npcap.com/)** : permet d'écouter LLDP et CDP directement sur le câble, pour connaître le switch et le port sur lesquels le poste est branché. Si Npcap a été installé avec l'option « réservé aux administrateurs », Lanterne ne s'en sert que lancé en administrateur et le dit dans Réglages → Outils ; il ne demande jamais d'élévation de lui-même. Fermez Lanterne avant de mettre Npcap à jour.
-- **[Nmap](https://nmap.org/)** : empreinte du système d'exploitation dans le profil approfondi.
+- **[Nmap](https://nmap.org/)** : empreinte du système d'exploitation dans le profil approfondi. Son installeur propose aussi Npcap.
+
+Tant qu'un de ces outils manque, Réglages → Outils facultatifs propose un bouton vers sa page de téléchargement officielle, et *Vérifier à nouveau* le détecte une fois installé, sans relancer Lanterne. Lanterne ne les installe pas lui-même, et ce n'est pas un oubli : Npcap n'est pas un logiciel libre — il est gratuit jusqu'à 5 postes, mais sa licence interdit de le redistribuer, réserve l'installation sans dialogue à son édition payante et demande que chacun le télécharge soi-même ; quant au paquet `winget` de Nmap, il est resté à la version 7.80 de 2019, la dernière dont l'installeur acceptait de tourner sans dialogue.
 
 ## Si quelque chose ne marche pas
 

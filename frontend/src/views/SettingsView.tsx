@@ -1,10 +1,10 @@
 // Vue Réglages.
 import { useEffect, useState } from "react";
-import { CircleCheck, Info, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { CircleCheck, ExternalLink, Info, Plus, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react";
 import { api } from "../api";
-import { setState, useStore } from "../store";
+import { setState, toast, useStore } from "../store";
 import { t } from "../i18n";
-import type { SNMPv3Cred, Settings } from "../types";
+import type { Capabilities, SNMPv3Cred, Settings } from "../types";
 import { dataProblemText, run } from "../lib/util";
 import { applySettings } from "../App";
 import { Button, Field, Modal, Segmented, Toggle } from "../components/ui";
@@ -50,6 +50,54 @@ function CaptureNote({ state, detail }: { state: string; detail: string }) {
     <p className="note-line">
       <TriangleAlert size={14} /> {t(`set.capture.${state}`, { detail })}
     </p>
+  );
+}
+
+function captureStateOf(caps: Capabilities | null | undefined): string {
+  return caps?.captureState ?? (caps?.capture ? "ok" : "missing");
+}
+
+// Outils facultatifs absents : un bouton par outil vers sa page officielle,
+// et de quoi vérifier de nouveau après l'installation, sans relancer.
+function ToolsInstall({ caps }: { caps: Capabilities | null | undefined }) {
+  const [busy, setBusy] = useState(false);
+  const nmap = !!caps?.nmapPath;
+  const capture = captureStateOf(caps);
+  if (nmap && capture !== "missing") return null;
+  const recheck = async () => {
+    setBusy(true);
+    const next = await api.capabilities().catch(() => undefined);
+    setBusy(false);
+    if (!next) return;
+    setState({ caps: next });
+    const state = captureStateOf(next);
+    toast(
+      "info",
+      t("set.tools.status", {
+        nmap: t(next.nmapPath ? "set.tools.yes" : "set.tools.no"),
+        npcap: t(state === "ok" ? "set.tools.yes" : state === "missing" ? "set.tools.no" : "set.tools.blocked"),
+      }),
+    );
+  };
+  return (
+    <>
+      <div className="tool-actions">
+        {!nmap && (
+          <Button icon={<ExternalLink size={15} />} onClick={() => run(api.openToolPage("nmap"))}>
+            {t("set.nmap.get")}
+          </Button>
+        )}
+        {capture === "missing" && (
+          <Button icon={<ExternalLink size={15} />} onClick={() => run(api.openToolPage("npcap"))}>
+            {t("set.capture.get")}
+          </Button>
+        )}
+        <Button variant="ghost" icon={<RefreshCw size={15} />} busy={busy} onClick={recheck}>
+          {t("set.tools.recheck")}
+        </Button>
+      </div>
+      <p className="hint">{t("set.tools.hint")}</p>
+    </>
   );
 }
 
@@ -454,7 +502,8 @@ export function SettingsView() {
           <Field label={t("set.nmap.path")} wide>
             <input type="text" className="mono" spellCheck={false} value={s.nmap.path ?? ""} placeholder={caps?.nmapPath ?? ""} onChange={(e) => setS({ ...s, nmap: { ...s.nmap, path: e.target.value } })} />
           </Field>
-          <CaptureNote state={caps?.captureState ?? (caps?.capture ? "ok" : "missing")} detail={caps?.captureDetail ?? ""} />
+          <CaptureNote state={captureStateOf(caps)} detail={caps?.captureDetail ?? ""} />
+          <ToolsInstall caps={caps} />
         </Card>
 
         <Card title={t("set.data")}>

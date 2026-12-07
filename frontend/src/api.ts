@@ -118,6 +118,7 @@ export const api = {
   compare: (from: string, to: string) => call<ScanDiff>("CompareScans", from, to),
   exportData: (format: string, keys: string[], lang: string) => call<string>("Export", format, keys, lang),
   openWeb: (ip: string, port: number, secure: boolean) => call<void>("OpenWeb", ip, port, secure),
+  openToolPage: (tool: "nmap" | "npcap") => call<void>("OpenToolPage", tool),
   openRDP: (ip: string) => call<void>("OpenRDP", ip),
   openSSH: (ip: string, user: string) => call<void>("OpenSSH", ip, user),
   openShare: (ip: string, share = "") => call<void>("OpenShare", ip, share),

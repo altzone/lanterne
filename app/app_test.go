@@ -606,3 +606,30 @@ func TestToolchainHasWindowsUDPFix(t *testing.T) {
 	}
 	t.Error("go.mod ne dit pas quelle version de Go il exige")
 }
+
+func TestOpenToolPage(t *testing.T) {
+	a, p := newApp(t)
+	for tool, host := range map[string]string{"nmap": "https://nmap.org/", "npcap": "https://npcap.com/"} {
+		if err := a.OpenToolPage(tool); err != nil {
+			t.Fatalf("%s : %v", tool, err)
+		}
+		p.mu.Lock()
+		last := p.urls[len(p.urls)-1]
+		p.mu.Unlock()
+		if !strings.HasPrefix(last, host) {
+			t.Errorf("%s ouvre %q", tool, last)
+		}
+	}
+	// Seules ces deux pages : jamais une adresse fournie par l'appelant.
+	for _, bad := range []string{"", "Nmap", "wireshark", "https://exemple.fr/", "nmap "} {
+		if err := a.OpenToolPage(bad); err == nil {
+			t.Errorf("%q accepté", bad)
+		}
+	}
+	p.mu.Lock()
+	n := len(p.urls)
+	p.mu.Unlock()
+	if n != 2 {
+		t.Errorf("%d pages ouvertes, 2 attendues", n)
+	}
+}

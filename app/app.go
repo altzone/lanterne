@@ -403,6 +403,26 @@ func (a *App) OpenWeb(ip string, port int, secure bool) error {
 	return a.platform.OpenURL(url + "/")
 }
 
+// toolPages : page de téléchargement officielle de chaque outil facultatif.
+var toolPages = map[string]string{
+	"nmap":  "https://nmap.org/download.html#windows",
+	"npcap": "https://npcap.com/#download",
+}
+
+// OpenToolPage ouvre dans le navigateur la page de téléchargement officielle
+// d'un outil facultatif ("nmap" ou "npcap"). Lanterne n'installe rien
+// lui-même : la licence de Npcap n'autorise ni sa redistribution ni son
+// installation automatisée (réservée à son édition payante) et demande que
+// chacun le télécharge soi-même ; le paquet winget de Nmap est resté à la
+// version de 2019, la dernière à s'installer sans dialogue.
+func (a *App) OpenToolPage(tool string) error {
+	url, ok := toolPages[tool]
+	if !ok {
+		return errors.New("outil inconnu")
+	}
+	return a.platform.OpenURL(url)
+}
+
 // OpenRDP lance le client Bureau à distance.
 func (a *App) OpenRDP(ip string) error {
 	if net.ParseIP(ip) == nil {
