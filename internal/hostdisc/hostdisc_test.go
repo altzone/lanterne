@@ -15,25 +15,38 @@ func prefix(s string) netip.Prefix { return netip.MustParsePrefix(s) }
 // fakeNet est un réseau imaginaire : qui répond à l'ARP, au ping, en TCP, et
 // ce que contient la table de voisinage.
 type fakeNet struct {
-	mu        sync.Mutex
-	arp       map[netip.Addr]string // adresses qui répondent à l'ARP → MAC
-	noARP     bool                  // l'ARP échoue pour une raison propre au poste
-	ping      map[netip.Addr]bool
-	tcp       map[netip.Addr]bool
-	table     []Neighbor
-	arpCalls  map[netip.Addr]netip.Addr // cible → source utilisée
-	pingCalls map[netip.Addr]int
+	mu    sync.Mutex
+	arp   map[netip.Addr]string // adresses qui répondent à l'ARP → MAC
+	noARP bool                  // l'ARP échoue pour une raison propre au poste
+	ping  map[netip.Addr]bool
+	tcp   map[netip.Addr]bool
+	table []Neighbor
+	// tableBefore : contenu de la table avant le balayage, s'il diffère
+	// (hasBefore) de celui d'après.
+	tableBefore []Neighbor
+	hasBefore   bool
+	tableReads  int
+	arpCalls    map[netip.Addr]netip.Addr // cible → source utilisée
+	pingCalls   map[netip.Addr]int
+	// deaf : nombre de demandes ARP qu'une adresse laisse sans réponse avant
+	// de répondre ; arpAsks compte les demandes reçues.
+	deaf    map[netip.Addr]int
+	arpAsks map[netip.Addr]int
 }
 
 func (f *fakeNet) probes() probes {
-	f.arpCalls, f.pingCalls = map[netip.Addr]netip.Addr{}, map[netip.Addr]int{}
+	f.arpCalls, f.pingCalls, f.arpAsks = map[netip.Addr]netip.Addr{}, map[netip.Addr]int{}, map[netip.Addr]int{}
 	return probes{
 		arp: func(ip, src netip.Addr) (string, arpVerdict) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.arpCalls[ip] = src
+			f.arpAsks[ip]++
 			if f.noARP {
 				return "", arpUnusable
+			}
+			if f.arpAsks[ip] <= f.deaf[ip] {
+				return "", arpAbsent
 			}
 			if mac, ok := f.arp[ip]; ok {
 				return mac, arpFound
@@ -49,7 +62,15 @@ func (f *fakeNet) probes() probes {
 		tcp: func(_ context.Context, ip netip.Addr, _ []int, _ time.Duration) (time.Duration, bool) {
 			return time.Millisecond, f.tcp[ip]
 		},
-		neighbors: func() []Neighbor { return f.table },
+		neighbors: func() []Neighbor {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.tableReads++
+			if f.hasBefore && f.tableReads == 1 {
+				return f.tableBefore
+			}
+			return f.table
+		},
 	}
 }
 
@@ -267,4 +288,219 @@ func equal(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// Un hôte qui ne répond pas à l'ARP direct mais dont la ligne est apparue
+// dans la table pendant le balayage est bien là : il a parlé à ce poste. Une
+// ligne déjà présente avant, elle, reste un souvenir.
+func TestSweepNeighborLearnedDuringSweep(t *testing.T) {
+	f := &fakeNet{
+		hasBefore: true,
+		tableBefore: []Neighbor{
+			{IP: addr("192.168.1.77"), MAC: "CC:CC:CC:00:00:77", Index: 7}, // souvenir d'un hôte parti
+			{IP: addr("192.168.1.80"), MAC: "CC:CC:CC:00:00:80", Index: 7}, // adresse reprise depuis
+		},
+		table: []Neighbor{
+			{IP: addr("192.168.1.77"), MAC: "CC:CC:CC:00:00:77", Index: 7},
+			{IP: addr("192.168.1.78"), MAC: "DD:DD:DD:00:00:78", Index: 7},  // apparue pendant le balayage
+			{IP: addr("192.168.1.79"), MAC: "DD:DD:DD:00:00:79", Index: 12}, // apparue, mais sur une autre carte
+			{IP: addr("192.168.1.80"), MAC: "EE:EE:EE:00:00:80", Index: 7},  // nouvelle MAC : un autre appareil
+		},
+	}
+	got := f.run(t, []string{"192.168.1.77", "192.168.1.78", "192.168.1.79", "192.168.1.80"}, lan)
+	if want := []string{"192.168.1.78", "192.168.1.80"}; !equal(keys(got), want) {
+		t.Fatalf("hôtes trouvés : %v, attendu %v", keys(got), want)
+	}
+	if h := got["192.168.1.78"]; h.Method != "neighbor" || h.MAC != "DD:DD:DD:00:00:78" {
+		t.Errorf("192.168.1.78 : %+v", h)
+	}
+	if h := got["192.168.1.80"]; h.MAC != "EE:EE:EE:00:00:80" {
+		t.Errorf("192.168.1.80 : %+v", h)
+	}
+}
+
+func TestLateMAC(t *testing.T) {
+	second := Link{Prefix: prefix("10.0.0.0/24"), Source: addr("10.0.0.5"), Index: 12}
+	f := &fakeNet{
+		arp: map[netip.Addr]string{addr("192.168.1.10"): "AA:AA:AA:00:00:10"},
+		table: []Neighbor{
+			{IP: addr("192.168.1.10"), MAC: "FF:00:00:00:00:10", Index: 7}, // la réponse directe prime
+			{IP: addr("192.168.1.20"), MAC: "BB:BB:BB:00:00:20", Index: 7},
+			{IP: addr("192.168.1.30"), MAC: "BB:BB:BB:00:00:30", Index: 12}, // apprise par une autre carte
+			{IP: addr("192.168.1.40"), MAC: "BB:BB:BB:00:00:40"},            // sans index
+			{IP: addr("192.168.1.255"), MAC: "BB:BB:BB:00:00:FF", Index: 7},
+			{IP: addr("172.16.0.9"), MAC: "BB:BB:BB:00:00:09", Index: 7}, // hors de tout lien
+			{IP: addr("10.0.0.9"), MAC: "BB:BB:BB:00:01:09", Index: 12},
+		},
+	}
+	links := []Link{lan, second}
+	cases := []struct {
+		name        string
+		ip          string
+		ask         bool
+		mac, method string
+		asked       bool // l'hôte a-t-il été interrogé en ARP
+	}{
+		{"répond à l'ARP direct", "192.168.1.10", true, "AA:AA:AA:00:00:10", "arp", true},
+		{"sans interroger : la table", "192.168.1.10", false, "FF:00:00:00:00:10", "neighbor", false},
+		{"muet à l'ARP, connu de Windows", "192.168.1.20", true, "BB:BB:BB:00:00:20", "neighbor", true},
+		{"ligne d'une autre carte", "192.168.1.30", true, "", "", true},
+		{"ligne sans index", "192.168.1.40", false, "BB:BB:BB:00:00:40", "neighbor", false},
+		{"inconnu de tous", "192.168.1.50", true, "", "", true},
+		{"adresse de diffusion", "192.168.1.255", true, "", "", false},
+		{"hors de tout lien", "172.16.0.9", true, "", "", false},
+		{"second lien : sa propre carte", "10.0.0.9", true, "BB:BB:BB:00:01:09", "neighbor", true},
+	}
+	for _, c := range cases {
+		sys := f.probes()
+		mac, method := lateMAC(addr(c.ip), links, c.ask, sys)
+		if mac != c.mac || method != c.method {
+			t.Errorf("%s : %q par %q, attendu %q par %q", c.name, mac, method, c.mac, c.method)
+		}
+		src, asked := f.arpCalls[addr(c.ip)]
+		if asked != c.asked {
+			t.Errorf("%s : interrogé en ARP = %v, attendu %v", c.name, asked, c.asked)
+		}
+		if asked {
+			if want := LinkOf(links, addr(c.ip)).Source; src != want {
+				t.Errorf("%s : ARP émis depuis %v, attendu %v", c.name, src, want)
+			}
+		}
+	}
+	// Poste sans ARP actif : la table seule.
+	sys := f.probes()
+	sys.arp = nil
+	if mac, method := lateMAC(addr("192.168.1.20"), links, true, sys); mac != "BB:BB:BB:00:00:20" || method != "neighbor" {
+		t.Errorf("sans ARP actif : %q par %q", mac, method)
+	}
+	// L'ARP inutilisable depuis le poste n'empêche pas de lire la table.
+	f.noARP = true
+	if mac, _ := lateMAC(addr("192.168.1.20"), links, true, f.probes()); mac != "BB:BB:BB:00:00:20" {
+		t.Errorf("ARP inutilisable : %q", mac)
+	}
+}
+
+// Une demande ARP part en diffusion, sans accusé de réception : une adresse
+// du lien restée muette est interrogée une seconde fois.
+func TestSweepSecondChance(t *testing.T) {
+	lan := Link{Prefix: prefix("192.168.1.0/24"), Source: addr("192.168.1.2"), Index: 7}
+	f := &fakeNet{
+		arp: map[netip.Addr]string{
+			addr("192.168.1.10"): "AA:AA:AA:00:00:10",
+			addr("192.168.1.20"): "AA:AA:AA:00:00:20", // manque la première demande
+			addr("192.168.1.30"): "AA:AA:AA:00:00:30", // manque les deux
+		},
+		deaf: map[netip.Addr]int{addr("192.168.1.20"): 1, addr("192.168.1.30"): 2},
+		ping: map[netip.Addr]bool{addr("192.168.1.20"): true},
+		// Ancien souvenir de la table pour l'adresse éteinte : il ne compte pas.
+		table: []Neighbor{{IP: addr("192.168.1.40"), MAC: "AA:AA:AA:00:00:40", Index: 7}},
+	}
+	got := f.run(t, []string{"192.168.1.0", "192.168.1.10", "192.168.1.20", "192.168.1.30", "192.168.1.40", "10.9.9.9"}, lan)
+	if h, ok := got["192.168.1.20"]; !ok || h.Method != "arp" || h.MAC != "AA:AA:AA:00:00:20" || h.TTL != 64 {
+		t.Errorf("répond à la seconde demande : %+v (trouvé : %v)", h, ok)
+	}
+	for _, ip := range []string{"192.168.1.30", "192.168.1.40", "192.168.1.0", "10.9.9.9"} {
+		if h, ok := got[ip]; ok {
+			t.Errorf("%s ne devait pas être vu : %+v", ip, h)
+		}
+	}
+	want := map[string]int{
+		"192.168.1.10": 1, // a répondu : pas de seconde demande
+		"192.168.1.20": 2,
+		"192.168.1.30": 2, // deux demandes, pas davantage
+		"192.168.1.40": 2,
+		"192.168.1.0":  0, // adresse du réseau : jamais interrogée
+		"10.9.9.9":     0, // hors du lien : pas d'ARP
+	}
+	for ip, n := range want {
+		if f.arpAsks[addr(ip)] != n {
+			t.Errorf("%s : %d demandes ARP, attendu %d", ip, f.arpAsks[addr(ip)], n)
+		}
+	}
+	if n := f.pingCalls[addr("10.9.9.9")]; n != 2 {
+		t.Errorf("hôte hors du lien : %d échos, attendu 2 (pas de seconde passe)", n)
+	}
+}
+
+// Une grande plage n'est pas balayée deux fois.
+func TestSweepSecondChanceBounded(t *testing.T) {
+	wide := Link{Prefix: prefix("10.0.0.0/16"), Source: addr("10.0.0.2"), Index: 7}
+	list := func(n int) []netip.Addr {
+		var out []netip.Addr
+		a := addr("10.0.1.1")
+		for i := 0; i < n; i++ {
+			out = append(out, a)
+			a = a.Next()
+		}
+		return out
+	}
+	for _, c := range []struct{ targets, asks int }{{secondChanceMax, 2}, {secondChanceMax + 1, 1}} {
+		f := &fakeNet{}
+		sweep(context.Background(), list(c.targets), Options{Links: []Link{wide}, Concurrency: 64}, f.probes(), func(Host) {}, nil)
+		if n := f.arpAsks[addr("10.0.1.1")]; n != c.asks {
+			t.Errorf("%d cibles : %d demandes ARP par adresse, attendu %d", c.targets, n, c.asks)
+		}
+	}
+}
+
+// Les sondes ne partent pas toutes au même instant.
+func TestSweepPace(t *testing.T) {
+	const pace = 5 * time.Millisecond
+	lan := Link{Prefix: prefix("192.168.1.0/24"), Source: addr("192.168.1.2"), Index: 7}
+	var list []netip.Addr
+	f := &fakeNet{arp: map[netip.Addr]string{}}
+	a := addr("192.168.1.10")
+	for i := 0; i < 11; i++ {
+		list = append(list, a)
+		f.arp[a] = "AA:AA:AA:00:00:01"
+		a = a.Next()
+	}
+	start := time.Now()
+	sweep(context.Background(), list, Options{Links: []Link{lan}, Concurrency: 64, Pace: pace}, f.probes(), func(Host) {}, nil)
+	if d := time.Since(start); d < 10*pace {
+		t.Errorf("11 adresses lancées en %v : attendu au moins %v", d, 10*pace)
+	}
+	// Sans étalement, le balayage d'un réseau imaginaire est immédiat.
+	start = time.Now()
+	sweep(context.Background(), list, Options{Links: []Link{lan}, Concurrency: 64}, f.probes(), func(Host) {}, nil)
+	if d := time.Since(start); d > 10*pace {
+		t.Errorf("sans étalement : %v", d)
+	}
+	// Une annulation n'attend pas la fin de l'étalement.
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(2*pace, cancel)
+	start = time.Now()
+	sweep(ctx, list, Options{Links: []Link{lan}, Concurrency: 64, Pace: time.Second}, f.probes(), func(Host) {}, nil)
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Errorf("annulation prise en compte après %v", d)
+	}
+}
+
+// Un hôte trouvé à la seconde demande n'est plus tenu pour absent : la table
+// de voisinage complète sa MAC comme pour tout autre.
+func TestSweepSecondChanceClearsAbsence(t *testing.T) {
+	lan := Link{Prefix: prefix("192.168.1.0/24"), Source: addr("192.168.1.2"), Index: 7}
+	row := Neighbor{IP: addr("192.168.1.20"), MAC: "AA:AA:AA:00:00:20", Index: 7}
+	asks := 0
+	sys := probes{
+		// Muet à la première demande ; à la seconde, l'ARP n'est plus
+		// utilisable depuis le poste et c'est l'écho qui répond.
+		arp: func(netip.Addr, netip.Addr) (string, arpVerdict) {
+			asks++
+			if asks == 1 {
+				return "", arpAbsent
+			}
+			return "", arpUnusable
+		},
+		ping: func(context.Context, netip.Addr, time.Duration) (time.Duration, int, bool) {
+			return time.Millisecond, 64, true
+		},
+		tcp:       func(context.Context, netip.Addr, []int, time.Duration) (time.Duration, bool) { return 0, false },
+		neighbors: func() []Neighbor { return []Neighbor{row} }, // la même ligne avant et après
+	}
+	var got []Host
+	sweep(context.Background(), []netip.Addr{row.IP}, Options{Links: []Link{lan}, Concurrency: 1}, sys, func(h Host) { got = append(got, h) }, nil)
+	if len(got) != 2 || got[0].Method != "icmp" || got[1].Method != "neighbor" || got[1].MAC != row.MAC {
+		t.Errorf("attendu l'écho puis la MAC de la table, obtenu %+v", got)
+	}
 }

@@ -71,6 +71,9 @@ type Engine struct {
 	listenCancel context.CancelFunc
 	// rescans : analyses d'un seul appareil en cours (Rescan).
 	rescans map[*rescanRun]struct{}
+	// lateMAC cherche après coup l'adresse MAC d'un hôte présent
+	// (hostdisc.LateMAC) ; remplacé dans les essais.
+	lateMAC func(ip netip.Addr, links []hostdisc.Link, ask bool) (mac, method string)
 
 	// OnFinish, si non nil, est appelé à la fin de chaque scan terminé
 	// normalement (utilisé par la surveillance).
@@ -87,6 +90,7 @@ func New(emit Emitter, st *store.Store) *Engine {
 		dirty:   map[string]struct{}{},
 		feedKey: map[string]struct{}{},
 		rescans: map[*rescanRun]struct{}{},
+		lateMAC: hostdisc.LateMAC,
 		state:   model.ScanState{Phase: model.PhaseIdle},
 	}
 }
@@ -613,6 +617,89 @@ func (e *Engine) relink(sc *scan, ip, mac string) {
 	e.dirty[ip] = struct{}{}
 }
 
+// resolveMAC complète la fiche d'un hôte présent mais sans adresse MAC : le
+// balayage ne l'a pas vu répondre à l'ARP, il n'est connu que par ses
+// annonces ou par ses réponses. ask : l'interroger en ARP, seul cette fois ;
+// sinon seule la table de voisinage du système est lue. Sans effet pour un
+// hôte hors des réseaux du poste, dont la MAC ne lui parvient pas.
+func (e *Engine) resolveMAC(sc *scan, key, ip string, ask bool) {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || hostdisc.LinkOf(sc.links, addr) == nil {
+		return
+	}
+	e.mu.Lock()
+	d := e.devices[key]
+	need := d != nil && d.MAC == "" && !d.IsSelf
+	e.mu.Unlock()
+	if !need {
+		return
+	}
+	mac, method := e.lateMAC(addr, sc.links, ask)
+	e.learnMAC(key, ip, mac, method)
+}
+
+// learnMAC inscrit sur une fiche l'adresse MAC apprise après coup. Si une
+// autre carte répondait en ARP à cette adresse au passage précédent, rien
+// n'est inscrit : dire qu'un appareil en a remplacé un autre revient au
+// balayage (relink), pas à une ligne de la table de voisinage.
+func (e *Engine) learnMAC(key, ip, mac, method string) bool {
+	mac = oui.Normalize(mac)
+	if mac == "" {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	d := e.devices[key]
+	if d == nil || d.MAC != "" {
+		return false
+	}
+	if prev := e.linkMAC[ip]; prev != "" && prev != mac {
+		return false
+	}
+	e.linkMAC[ip] = mac
+	d.MAC = mac
+	d.MACWhy = ""
+	d.AddSource(method)
+	e.dirty[key] = struct{}{}
+	return true
+}
+
+// settleMACs, en fin de scan, relit une dernière fois la table de voisinage
+// pour les hôtes vus pendant ce passage et restés sans adresse MAC — depuis
+// leur analyse, Windows a pu l'apprendre — puis note sur ceux qui restent la
+// raison de ce manque, pour que l'interface puisse la dire.
+func (e *Engine) settleMACs(sc *scan) {
+	type host struct{ key, ip string }
+	missing := func() []host {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		sc.mu.Lock()
+		defer sc.mu.Unlock()
+		var list []host
+		for key, d := range e.devices {
+			if d.MAC == "" && !d.IsSelf && d.Status != model.StatusGone && sc.seen[key] {
+				list = append(list, host{key, d.IP})
+			}
+		}
+		return list
+	}
+	for _, h := range missing() {
+		e.resolveMAC(sc, h.key, h.ip, false)
+	}
+	for _, h := range missing() {
+		why := model.MACWhySilent
+		if addr, err := netip.ParseAddr(h.ip); err != nil || hostdisc.LinkOf(sc.links, addr) == nil {
+			why = model.MACWhyOffLink
+		}
+		e.mu.Lock()
+		if d := e.devices[h.key]; d != nil && d.MAC == "" && d.MACWhy != why {
+			d.MACWhy = why
+			e.dirty[h.key] = struct{}{}
+		}
+		e.mu.Unlock()
+	}
+}
+
 // maxHeard borne les annonces gardées par adresse pendant un passage.
 const maxHeard = 64
 
@@ -647,6 +734,7 @@ func (e *Engine) update(sc *scan, ip string, fn func(d *model.Device)) {
 		if n := oui.Normalize(d.MAC); n != "" {
 			d.MAC = n
 		}
+		d.MACWhy = ""
 	}
 	if sc != nil && sc.network != nil && sc.network.Gateway == ip {
 		d.IsGateway = true
@@ -842,7 +930,7 @@ func (e *Engine) prepare(d *model.Device) {
 	if d.Status == model.StatusGone {
 		return
 	}
-	d.Meta = e.store.Meta(d.ID)
+	d.Meta = e.store.MetaOf(d.ID, d.IP, e.state.Network)
 	classify.Apply(d)
 	sort.Slice(d.Ports, func(i, j int) bool { return d.Ports[i].Number < d.Ports[j].Number })
 	sort.Slice(d.TLS, func(i, j int) bool { return d.TLS[i].Port < d.TLS[j].Port })
@@ -888,6 +976,9 @@ func (e *Engine) setPhase(sc *scan, phase string) {
 // finish clôt le scan : rapprochement avec l'historique, enregistrement,
 // publication de l'état final.
 func (e *Engine) finish(sc *scan) {
+	// L'identité d'une fiche dépend de sa MAC : dernière lecture avant de
+	// comparer le passage au registre.
+	e.settleMACs(sc)
 	cancelled := sc.ctx.Err() != nil
 	e.mu.Lock()
 	var live []*model.Device
@@ -1059,6 +1150,7 @@ func (e *Engine) Rescan(key string, deep bool) error {
 		queued: map[string]bool{}, seen: map[string]bool{}, nmapSem: make(chan struct{}, 1),
 		localIPs: map[string]*model.Network{},
 	}
+	sc.links = arpLinks(nets, sc.network)
 	if deep && settings.Nmap.Enabled {
 		if path, _, ok := nmap.Find(settings.Nmap.Path); ok {
 			sc.nmapPath = path

@@ -317,6 +317,8 @@ export interface Device {
   ipv6?: string[];
   mac?: string;
   macInfo?: MACInfo;
+  /** Pourquoi la MAC manque : "offlink" (derrière un routeur) ou "silent". */
+  macWhy?: string;
   name?: string;
   names?: NameRecord[];
   vendor?: string;

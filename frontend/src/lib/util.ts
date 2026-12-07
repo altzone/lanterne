@@ -188,6 +188,16 @@ export function macKind(d: Device): MacKind {
 }
 
 /**
+ * Clé du texte qui dit pourquoi l'adresse MAC d'un appareil manque, si le
+ * moteur l'a établi ; « .help » y ajoute l'explication.
+ */
+export function macWhyKey(d: Device): string | undefined {
+  if (d.mac) return undefined;
+  if (d.macWhy === "offlink" || d.macWhy === "silent") return `mac.why.${d.macWhy}`;
+  return undefined;
+}
+
+/**
  * Partage lisible par n'importe qui : son contenu se laisse lister sans
  * identité. Le second cas couvre les fiches enregistrées avant que chaque
  * partage porte la marque.

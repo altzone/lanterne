@@ -354,6 +354,26 @@ func (s *Store) Meta(id string) *model.DeviceMeta {
 	return nil
 }
 
+// MetaOf rend ce qui a été saisi pour l'appareil d'identité id, vu à
+// l'adresse ip sur ce réseau. Un appareil connu jusque-là par son adresse
+// seule et dont l'adresse MAC vient d'apparaître garde son nom et ses notes :
+// même règle que Reconcile, qui rattachera sa fiche à sa MAC en fin de scan.
+func (s *Store) MetaOf(id, ip, network string) *model.DeviceMeta {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := s.known[id]
+	if k == nil && strings.HasPrefix(id, "mac:") {
+		if old := s.known["ip:"+ip]; old != nil && old.Network == network {
+			k = old
+		}
+	}
+	if k != nil && k.Meta != nil {
+		cp := *k.Meta
+		return &cp
+	}
+	return nil
+}
+
 // SetMeta enregistre les données saisies pour un appareil.
 func (s *Store) SetMeta(id string, meta model.DeviceMeta) error {
 	s.mu.Lock()

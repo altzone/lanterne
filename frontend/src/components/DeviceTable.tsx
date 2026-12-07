@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Lock, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device } from "../types";
 import { fmtAgo, fmtRtt, t, typeLabel } from "../i18n";
-import { displayName, ipToNum, macKind, tlsSeverity } from "../lib/util";
+import { displayName, ipToNum, macKind, macWhyKey, tlsSeverity } from "../lib/util";
 import { deviceMenu } from "../lib/actions";
 import { TypeIcon } from "./Icons";
 import { Badge, Dot, Menu } from "./ui";
@@ -31,7 +31,14 @@ const text = (a?: string, b?: string) => {
 const byIP = (a: Device, b: Device) => ipToNum(a.ip) - ipToNum(b.ip);
 
 function MacCell({ d }: { d: Device }) {
-  if (!d.mac) return <span className="faint">—</span>;
+  if (!d.mac) {
+    const why = macWhyKey(d);
+    return (
+      <span className="faint" title={why ? `${t(why)}. ${t(`${why}.help`)}` : undefined}>
+        —
+      </span>
+    );
+  }
   const kind = macKind(d);
   return (
     <span className="cell-mac">

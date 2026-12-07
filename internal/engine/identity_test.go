@@ -515,3 +515,266 @@ func TestStopRescans(t *testing.T) {
 		t.Errorf("%d appareil(s) après la remise à zéro", n)
 	}
 }
+
+// lateNet simule ce que le système sait donner après coup : qui répond à un
+// ARP ciblé, et ce que contient la table de voisinage.
+type lateNet struct {
+	mu    sync.Mutex
+	arp   map[string]string // répond à l'ARP direct
+	table map[string]string // connu de la table de voisinage
+	asks  map[string]int    // interrogations ARP par adresse
+	reads map[string]int    // lectures de la table par adresse
+}
+
+func (n *lateNet) lookup(ip netip.Addr, links []hostdisc.Link, ask bool) (string, string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.asks == nil {
+		n.asks, n.reads = map[string]int{}, map[string]int{}
+	}
+	if hostdisc.LinkOf(links, ip) == nil {
+		panic("recherche de MAC pour une adresse hors des liens : " + ip.String())
+	}
+	if ask {
+		n.asks[ip.String()]++
+		if mac := n.arp[ip.String()]; mac != "" {
+			return mac, "arp"
+		}
+	}
+	n.reads[ip.String()]++
+	if mac := n.table[ip.String()]; mac != "" {
+		return mac, "neighbor"
+	}
+	return "", ""
+}
+
+// halfLAN : le poste n'est relié qu'à la première moitié de la plage scannée ;
+// l'autre moitié est derrière un routeur.
+var halfLAN = []hostdisc.Link{{Prefix: netip.MustParsePrefix("192.168.1.0/25"), Source: netip.MustParseAddr("192.168.1.2"), Index: 7}}
+
+func heard(ip string) discovery.Finding {
+	return discovery.Finding{Protocol: "mdns", IP: ip, Time: time.Now()}
+}
+
+func hasSource(d *model.Device, s string) bool { return d != nil && contains(d.Sources, s) }
+
+// Un appareil qui s'annonce sans répondre à la salve ARP du balayage est
+// présent : son adresse MAC est redemandée, et la fiche est celle d'un
+// appareil identifié par sa MAC.
+func TestLateMAC(t *testing.T) {
+	b := newBench(t)
+	net := &lateNet{
+		arp:   map[string]string{"192.168.1.50": macA},
+		table: map[string]string{"192.168.1.51": macB},
+	}
+	b.e.lateMAC = net.lookup
+	sc := b.open(false)
+	sc.links = halfLAN
+	b.e.onHost(sc, arp("192.168.1.10", "CC:CC:CC:00:00:10")) // vu normalement
+	for _, ip := range []string{"192.168.1.50", "192.168.1.51", "192.168.1.52", "192.168.1.200"} {
+		b.e.onFinding(sc, heard(ip))
+	}
+	for _, ip := range []string{"192.168.1.50", "192.168.1.51", "192.168.1.52", "192.168.1.200"} {
+		if d := b.device(ip); d == nil || d.MAC != "" || !d.Online {
+			t.Fatalf("%s : fiche attendue en ligne et sans MAC, %+v", ip, d)
+		}
+	}
+
+	// Début de l'analyse : chacun est interrogé seul.
+	for _, ip := range []string{"192.168.1.10", "192.168.1.50", "192.168.1.51", "192.168.1.52", "192.168.1.200"} {
+		b.e.resolveMAC(sc, ip, ip, true)
+	}
+	if d := b.device("192.168.1.50"); d.MAC != macA || !hasSource(d, "arp") || !hasSource(d, "mdns") {
+		t.Errorf("répond à l'ARP ciblé : %+v", d)
+	}
+	if d := b.device("192.168.1.51"); d.MAC != macB || !hasSource(d, "neighbor") || hasSource(d, "arp") {
+		t.Errorf("muet à l'ARP, connu de la table : %+v", d)
+	}
+	if d := b.device("192.168.1.52"); d.MAC != "" {
+		t.Errorf("inconnu de tous : %+v", d)
+	}
+	if d := b.device("192.168.1.200"); d.MAC != "" {
+		t.Errorf("derrière un routeur : %+v", d)
+	}
+	if n := net.asks["192.168.1.10"] + net.reads["192.168.1.10"]; n != 0 {
+		t.Errorf("un appareil dont la MAC est connue a été réinterrogé (%d fois)", n)
+	}
+	if n := net.asks["192.168.1.200"] + net.reads["192.168.1.200"]; n != 0 {
+		t.Errorf("un appareil hors du lien a été interrogé (%d fois)", n)
+	}
+
+	// Après le test des ports, Windows connaît la MAC du dernier muet.
+	net.mu.Lock()
+	net.table["192.168.1.52"] = "DD:DD:DD:00:00:52"
+	net.mu.Unlock()
+	asked := net.asks["192.168.1.52"]
+	b.e.resolveMAC(sc, "192.168.1.52", "192.168.1.52", false)
+	if d := b.device("192.168.1.52"); d.MAC != "DD:DD:DD:00:00:52" || !hasSource(d, "neighbor") {
+		t.Errorf("table lue après le test des ports : %+v", d)
+	}
+	if net.asks["192.168.1.52"] != asked {
+		t.Error("la lecture de la table a réinterrogé l'hôte en ARP")
+	}
+
+	b.e.finish(sc)
+	want := map[string]string{
+		"192.168.1.50": "mac:" + macA, "192.168.1.51": "mac:" + macB,
+		"192.168.1.52": "mac:DD:DD:DD:00:00:52", "192.168.1.200": "ip:192.168.1.200",
+	}
+	for ip, id := range want {
+		if d := b.device(ip); d == nil || d.ID != id {
+			t.Errorf("%s : identité %q, attendu %q", ip, d.ID, id)
+		}
+	}
+	if d := b.device("192.168.1.200"); d.MACWhy != model.MACWhyOffLink {
+		t.Errorf("derrière un routeur : raison %q", d.MACWhy)
+	}
+	if d := b.device("192.168.1.50"); d.MACWhy != "" {
+		t.Errorf("MAC connue, raison %q", d.MACWhy)
+	}
+}
+
+// En fin de scan : dernière lecture de la table, puis la raison du manque
+// est notée, et effacée dès que la MAC arrive.
+func TestSettleMACs(t *testing.T) {
+	b := newBench(t)
+	net := &lateNet{table: map[string]string{}}
+	b.e.lateMAC = net.lookup
+	sc := b.open(false)
+	sc.links = halfLAN
+	for _, ip := range []string{"192.168.1.60", "192.168.1.61", "192.168.1.210"} {
+		b.e.onFinding(sc, heard(ip))
+	}
+	net.table["192.168.1.60"] = macA // apprise par Windows depuis l'analyse
+	b.e.finish(sc)
+	if d := b.device("192.168.1.60"); d.MAC != macA || d.MACWhy != "" {
+		t.Errorf("connu de la table en fin de scan : %+v", d)
+	}
+	if d := b.device("192.168.1.61"); d.MAC != "" || d.MACWhy != model.MACWhySilent {
+		t.Errorf("muet sur le lien : MAC %q, raison %q", d.MAC, d.MACWhy)
+	}
+	if d := b.device("192.168.1.210"); d.MAC != "" || d.MACWhy != model.MACWhyOffLink {
+		t.Errorf("hors du lien : MAC %q, raison %q", d.MAC, d.MACWhy)
+	}
+	if net.asks["192.168.1.61"] != 0 {
+		t.Error("la fin de scan ne doit pas relancer d'ARP")
+	}
+	if d := b.device("192.168.1.60"); d.ID != "mac:"+macA {
+		t.Errorf("identité %q : la MAC lue en fin de scan doit compter", d.ID)
+	}
+
+	// Passage suivant : le muet répond cette fois au balayage.
+	b.pass(true, arp("192.168.1.61", macB))
+	if d := b.device("192.168.1.61"); d.MAC != macB || d.MACWhy != "" {
+		t.Errorf("MAC apprise ensuite : %+v", d)
+	}
+}
+
+// Une ligne de la table ne décide pas qu'un appareil en a remplacé un autre,
+// et n'écrase jamais une MAC déjà connue.
+func TestLearnMACIsConservative(t *testing.T) {
+	b := newBench(t)
+	b.pass(false, arp("192.168.1.10", macA))
+	if b.e.learnMAC("192.168.1.10", "192.168.1.10", macB, "neighbor") {
+		t.Error("une MAC connue a été remplacée")
+	}
+	if d := b.device("192.168.1.10"); d.MAC != macA {
+		t.Errorf("MAC %q", d.MAC)
+	}
+	// MAC donnée par une annonce, sans que l'ARP ait jamais répondu.
+	sc := b.open(false)
+	b.e.onFinding(sc, discovery.Finding{Protocol: "mdns", IP: "192.168.1.12", MAC: macA, Time: time.Now()})
+	if d := b.device("192.168.1.12"); d == nil || d.MAC != macA {
+		t.Fatalf("MAC annoncée : %+v", d)
+	}
+	if b.e.learnMAC("192.168.1.12", "192.168.1.12", macB, "neighbor") {
+		t.Error("une MAC annoncée a été remplacée")
+	}
+	b.e.finish(sc)
+	b.pass(false, arp("192.168.1.10", macA))
+	// Fiche sans MAC à une adresse où une autre carte répondait en ARP.
+	b.e.mu.Lock()
+	b.e.devices["192.168.1.10"].MAC = ""
+	b.e.mu.Unlock()
+	if b.e.learnMAC("192.168.1.10", "192.168.1.10", macB, "neighbor") {
+		t.Error("la table a tranché un changement d'appareil")
+	}
+	if !b.e.learnMAC("192.168.1.10", "192.168.1.10", macA, "neighbor") {
+		t.Error("la MAC déjà vue en ARP à cette adresse a été refusée")
+	}
+	for _, bad := range []string{"", "pas une adresse"} {
+		if b.e.learnMAC("192.168.1.11", "192.168.1.11", bad, "arp") {
+			t.Errorf("%q acceptée", bad)
+		}
+	}
+	if b.e.learnMAC("192.168.1.99", "192.168.1.99", macB, "arp") {
+		t.Error("MAC inscrite sur une fiche qui n'existe pas")
+	}
+}
+
+// Le nom donné à un appareil connu par son adresse seule le suit quand sa
+// MAC apparaît, dès l'affichage et sans attendre la fin du scan.
+func TestMetaFollowsWhenMACAppears(t *testing.T) {
+	b := newBench(t)
+	net := &lateNet{}
+	b.e.lateMAC = net.lookup
+	sc := b.open(false)
+	sc.links = halfLAN
+	b.e.onFinding(sc, heard("192.168.1.70"))
+	b.e.finish(sc)
+	if d := b.device("192.168.1.70"); d.ID != "ip:192.168.1.70" {
+		t.Fatalf("identité %q", d.ID)
+	}
+	if err := b.st.SetMeta("ip:192.168.1.70", model.DeviceMeta{CustomName: "Enceinte du salon"}); err != nil {
+		t.Fatal(err)
+	}
+
+	net.arp = map[string]string{"192.168.1.70": macA}
+	sc = b.open(false)
+	sc.links = halfLAN
+	b.e.onFinding(sc, heard("192.168.1.70"))
+	b.e.resolveMAC(sc, "192.168.1.70", "192.168.1.70", true)
+	b.e.flush(sc) // affichage en cours de scan
+	d := b.device("192.168.1.70")
+	if d.ID != "mac:"+macA || d.Meta == nil || d.Meta.CustomName != "Enceinte du salon" {
+		t.Errorf("en cours de scan : identité %q, notes %+v", d.ID, d.Meta)
+	}
+	b.e.finish(sc)
+	d = b.device("192.168.1.70")
+	if d.Meta == nil || d.Meta.CustomName != "Enceinte du salon" || d.Status == model.StatusNew {
+		t.Errorf("en fin de scan : notes %+v, statut %q", d.Meta, d.Status)
+	}
+	if m := b.st.Meta("mac:" + macA); m == nil || m.CustomName != "Enceinte du salon" {
+		t.Errorf("registre : notes %+v", m)
+	}
+	if b.st.Meta("ip:192.168.1.70") != nil {
+		t.Error("l'ancienne fiche par adresse est restée au registre")
+	}
+}
+
+// L'analyse d'un hôte cherche sa MAC : par un ARP ciblé au début, puis dans
+// la table de voisinage une fois ses ports sondés.
+func TestEnrichResolvesMAC(t *testing.T) {
+	b := newBench(t)
+	b.e.lateMAC = func(ip netip.Addr, _ []hostdisc.Link, ask bool) (string, string) {
+		switch {
+		case ask && ip.String() == "192.168.1.50":
+			return macA, "arp" // ne répond qu'interrogé seul
+		case !ask && ip.String() == "192.168.1.51":
+			return macB, "neighbor" // connu de la seule table, après coup
+		}
+		return "", ""
+	}
+	sc := b.open(false)
+	sc.links = halfLAN
+	for _, ip := range []string{"192.168.1.50", "192.168.1.51"} {
+		b.e.onFinding(sc, heard(ip))
+		b.e.enrichKey(sc, ip, ip)
+	}
+	if d := b.device("192.168.1.50"); d.MAC != macA || !hasSource(d, "arp") {
+		t.Errorf("ARP ciblé au début de l'analyse : %+v", d)
+	}
+	if d := b.device("192.168.1.51"); d.MAC != macB || !hasSource(d, "neighbor") {
+		t.Errorf("table lue après le test des ports : %+v", d)
+	}
+}

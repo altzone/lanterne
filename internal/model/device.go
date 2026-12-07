@@ -31,6 +31,18 @@ const (
 	TypeIndustrial  = "industrial" // automate, équipement industriel
 )
 
+// Raisons pour lesquelles l'adresse MAC d'un appareil présent manque
+// (Device.MACWhy).
+const (
+	// MACWhyOffLink : l'appareil n'est pas sur un réseau de ce poste. Entre
+	// eux il y a un routeur ou un tunnel, que les adresses MAC ne franchissent
+	// pas : aucune sonde ne peut la donner.
+	MACWhyOffLink = "offlink"
+	// MACWhySilent : l'appareil est sur le réseau du poste et s'est annoncé,
+	// mais il ne répond pas à l'ARP et Windows ne connaît pas son adresse.
+	MACWhySilent = "silent"
+)
+
 // Nature d'une adresse MAC (MACInfo.Kind).
 const (
 	MACUniversal = "universal" // attribuée par le constructeur (OUI IEEE)
@@ -54,7 +66,9 @@ type Device struct {
 	IP   string   `json:"ip"`             // IPv4 principale
 	IPv6 []string `json:"ipv6,omitempty"` // adresses IPv6 connues
 
-	MAC     string   `json:"mac,omitempty"` // format AA:BB:CC:DD:EE:FF
+	MAC string `json:"mac,omitempty"` // format AA:BB:CC:DD:EE:FF
+	// MACWhy : pourquoi l'adresse MAC manque (code MACWhy*), vide si elle est connue.
+	MACWhy  string   `json:"macWhy,omitempty"`
 	MACInfo *MACInfo `json:"macInfo,omitempty"`
 
 	Name   string       `json:"name,omitempty"`   // meilleur nom à afficher (calculé)

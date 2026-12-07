@@ -5,7 +5,7 @@ import { api } from "../../api";
 import { getState } from "../../store";
 import { fmtAgo, fmtDateTime, fmtRtt, has, t, typeLabel } from "../../i18n";
 import type { Device, DeviceMeta } from "../../types";
-import { changeLabel, copyText, macKind, run, splitReason } from "../../lib/util";
+import { changeLabel, copyText, macKind, macWhyKey, run, splitReason } from "../../lib/util";
 import { Badge, Button, KV, Meter, Section, Toggle } from "../ui";
 
 const TYPES = [
@@ -104,6 +104,7 @@ function MetaForm({ d }: { d: Device }) {
 
 export function Overview({ d }: { d: Device }) {
   const mi = d.macInfo;
+  const why = macWhyKey(d);
   const kind = macKind(d);
   const lang = getState().lang;
   const derived = mi?.note?.startsWith("derived:") ? mi.note.slice(8) : "";
@@ -177,7 +178,10 @@ export function Overview({ d }: { d: Device }) {
                 {mi?.kind === "special" && <span className="dim small">{mi.note || t("mac.special")}</span>}
               </span>
             ) : (
-              <span className="dim">{t("mac.unknown")}</span>
+              <span className="stack">
+                <span className="dim">{t(why ?? "mac.unknown")}</span>
+                {why && <span className="dim small">{t(`${why}.help`)}</span>}
+              </span>
             )}
           </KV>
         </dl>

@@ -11,7 +11,7 @@ Un seul exécutable d'environ 15 Mo, sans installation, interface en français e
 
 | Domaine | Détail |
 |---|---|
-| **Détection des hôtes** | ARP, ICMP et sondes TCP en parallèle ; un /24 est balayé en quelques secondes. Plages libres : `192.168.1.0/24`, `10.0.0.1-50`, adresses isolées. Sur un poste à plusieurs cartes, chaque cible est interrogée depuis la carte de son sous-réseau ; à travers un VPN, où l'ARP ne prouve rien, seuls l'ICMP et le TCP décident. Le réseau proposé par défaut est celui de la carte Ethernet ou Wi-Fi, pas celui du VPN. |
+| **Détection des hôtes** | ARP, ICMP et sondes TCP en parallèle ; un /24 est balayé en quelques secondes. Plages libres : `192.168.1.0/24`, `10.0.0.1-50`, adresses isolées. Sur un poste à plusieurs cartes, chaque cible est interrogée depuis la carte de son sous-réseau ; à travers un VPN, où l'ARP ne prouve rien, seuls l'ICMP et le TCP décident. Les demandes ARP sont étalées plutôt que lancées d'un bloc, et une adresse restée muette est interrogée une seconde fois : en Wi-Fi, un appareil en veille manque facilement la première. Le réseau proposé par défaut est celui de la carte Ethernet ou Wi-Fi, pas celui du VPN. |
 | **Adresses MAC** | Constructeur d'après le registre IEEE embarqué (MA-L, MA-M, MA-S). Repère les adresses **privées aléatoires** des iPhone, Android et Windows récents, et les plages des **machines virtuelles** (VMware, Hyper-V, Proxmox, VirtualBox, Docker…). |
 | **Type d'appareil** | Routeur, switch, point d'accès, NAS, imprimante, caméra, téléphone, TV, console, onduleur, objet connecté… avec un indice de confiance et la liste des indices retenus. S'appuie sur une [base de connaissances](docs/connaissances.md) embarquée (constructeurs, noms d'usine, bannières) que l'on peut corriger : un type rectifié à la main s'applique, si on le veut, à tout le constructeur ou au modèle. |
 | **Ports et services** | Scan TCP rapide puis identification active : SSH, HTTP(S), SMB, RDP, LDAP, bases de données, MQTT, RTSP, SIP, IPP… Trois profils : rapide, standard, approfondi. |
@@ -81,6 +81,17 @@ Un appareil est suivi par l'adresse MAC de sa carte réseau, à défaut par son 
 - **Une adresse IP est reprise par un autre appareil** : la fiche repart de zéro, rien n'est hérité du précédent, et l'arrivant est signalé « nouveau ».
 - **Plusieurs adresses répondent avec la même MAC** (appareils derrière un répéteur Wi-Fi, machine virtuelle en pont sur une carte Wi-Fi, alias) : chaque adresse a sa propre fiche et ses propres annotations.
 - **Adresse MAC aléatoire** : un téléphone qui change de MAC est, pour Lanterne comme pour le routeur, un nouvel appareil.
+
+### Quand l'adresse MAC manque
+
+Tout appareil branché sur le même réseau que le poste a une adresse MAC, et Lanterne doit pouvoir la lire. Trois moyens se relaient : la demande ARP du balayage (posée deux fois), une demande ARP adressée à l'appareil seul quand il s'est fait connaître autrement (annonce mDNS ou SSDP, réponse à une sonde), puis la table de voisinage de Windows, relue après le test des ports et à la fin du scan — pour parler à l'appareil, Windows a dû apprendre son adresse. La colonne « Détecté par » dit lequel a servi : `arp` (l'appareil a répondu à Lanterne) ou `neighbor` (seul Windows le savait).
+
+Il reste deux cas où la colonne est vide, et la fiche dit lequel :
+
+- **hors du réseau de ce poste** : l'appareil est joint à travers un routeur ou un VPN. Une adresse MAC ne franchit pas un routeur ; c'est une limite du réseau, pas de Lanterne. Avec SNMP activé sur le routeur ou le switch, leurs tables ARP la donnent parfois quand même ;
+- **non obtenue pendant ce scan** : l'appareil s'est annoncé mais n'a répondu à aucune demande, et Windows n'a pas eu à lui parler. Un nouveau scan la trouve en général.
+
+Quand la MAC d'un appareil jusque-là suivi par son adresse IP apparaît, sa fiche garde son nom, ses notes et son type corrigé.
 
 ### Surveillance
 

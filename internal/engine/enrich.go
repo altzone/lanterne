@@ -47,6 +47,15 @@ func (e *Engine) enrichKey(sc *scan, key, ip string) {
 	defer cancel()
 	var wg sync.WaitGroup
 
+	// Adresse MAC d'un hôte que le balayage n'a pas vu répondre à l'ARP : il
+	// est interrogé de nouveau, seul cette fois.
+	wg.Add(1)
+	go func() {
+		defer crashlog.Recover("engine.enrichKey")
+		defer wg.Done()
+		e.resolveMAC(sc, key, ip, true)
+	}()
+
 	// Nom DNS inverse.
 	wg.Add(1)
 	go func() {
@@ -135,6 +144,9 @@ func (e *Engine) enrichKey(sc *scan, key, ip string) {
 			}
 		})
 	})
+	// Pour sonder ces ports, Windows a dû apprendre l'adresse MAC de l'hôte :
+	// sa table de voisinage la donne, même s'il ne répond pas à l'ARP direct.
+	e.resolveMAC(sc, key, ip, false)
 	if ctx.Err() == nil {
 		// Les ports relevés lors d'une analyse précédente et désormais fermés
 		// disparaissent de la fiche.

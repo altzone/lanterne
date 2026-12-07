@@ -729,3 +729,37 @@ func TestReset(t *testing.T) {
 		t.Errorf("scan enregistré après la remise à zéro illisible : %v", err)
 	}
 }
+
+func TestMetaOf(t *testing.T) {
+	s := open(t)
+	const lan, other = "192.168.1.0/24", "10.0.0.0/24"
+	s.Reconcile(lan, time.Now(), []*model.Device{dev("ip:192.168.1.10", "192.168.1.10"), dev("mac:BB", "192.168.1.11")})
+	if err := s.SetMeta("ip:192.168.1.10", model.DeviceMeta{CustomName: "Enceinte"}); err != nil {
+		t.Fatal(err)
+	}
+	// La MAC de l'appareil apparaît : ses notes le suivent.
+	if m := s.MetaOf("mac:AA", "192.168.1.10", lan); m == nil || m.CustomName != "Enceinte" {
+		t.Errorf("MAC nouvelle à l'adresse connue : %+v", m)
+	}
+	// Pas sur un autre réseau qui emploie les mêmes adresses.
+	if m := s.MetaOf("mac:AA", "192.168.1.10", other); m != nil {
+		t.Errorf("autre réseau : %+v", m)
+	}
+	// Un appareil déjà connu par sa MAC n'hérite pas des notes d'un autre.
+	if m := s.MetaOf("mac:BB", "192.168.1.10", lan); m != nil {
+		t.Errorf("appareil connu par sa MAC, arrivé à cette adresse : %+v", m)
+	}
+	// Une identité par adresse ne suit que la sienne.
+	if m := s.MetaOf("ip:192.168.1.12", "192.168.1.10", lan); m != nil {
+		t.Errorf("autre identité par adresse : %+v", m)
+	}
+	if m := s.MetaOf("ip:192.168.1.10", "192.168.1.10", lan); m == nil || m.CustomName != "Enceinte" {
+		t.Errorf("identité exacte : %+v", m)
+	}
+	// La copie rendue n'est pas celle du registre.
+	m := s.MetaOf("ip:192.168.1.10", "192.168.1.10", lan)
+	m.CustomName = "modifié"
+	if again := s.Meta("ip:192.168.1.10"); again.CustomName != "Enceinte" {
+		t.Error("le registre a été modifié à travers la copie")
+	}
+}

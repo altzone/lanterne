@@ -6,6 +6,7 @@ import (
 	"context"
 	"net"
 	"net/netip"
+	"sort"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -67,7 +68,21 @@ type Options struct {
 	// en tête l'interface choisie pour le scan.
 	Links    []Link
 	TCPPorts []int // ports des sondes TCP de dernier recours
+	// Pace : délai entre deux adresses mises en route. Une demande ARP part
+	// en diffusion ; lancées toutes au même instant, une borne Wi-Fi n'en
+	// relaie qu'une partie à ses clients. Sweep applique DefaultPace quand
+	// la valeur est nulle ; une valeur négative supprime l'étalement.
+	Pace time.Duration
 }
+
+// DefaultPace étale le départ des sondes : un réseau de 254 adresses est
+// lancé en une seconde au lieu d'un instant.
+const DefaultPace = 4 * time.Millisecond
+
+// secondChanceMax : nombre de cibles au-delà duquel les adresses restées
+// muettes à l'ARP ne sont pas réinterrogées — le balayage d'une grande plage
+// presque vide y doublerait de durée.
+const secondChanceMax = 1024
 
 // DefaultTCPPorts : ports sondés quand ni l'ARP ni l'ICMP ne répondent.
 var DefaultTCPPorts = []int{80, 443, 22, 445, 3389, 135, 8080, 53}
@@ -126,13 +141,58 @@ func (o *Options) defaults() {
 
 // link rend le lien sur lequel se trouve a, nil si l'adresse est ailleurs
 // (derrière un routeur, ou sur un tunnel).
-func (o *Options) link(a netip.Addr) *Link {
-	for i := range o.Links {
-		if o.Links[i].Prefix.Contains(a) {
-			return &o.Links[i]
+func (o *Options) link(a netip.Addr) *Link { return LinkOf(o.Links, a) }
+
+// LinkOf rend, parmi links, le lien sur lequel se trouve a (le premier s'il
+// y en a plusieurs) ; nil si l'adresse est ailleurs : derrière un routeur ou
+// sur un tunnel, là où son adresse MAC ne parvient pas à ce poste.
+func LinkOf(links []Link, a netip.Addr) *Link {
+	for i := range links {
+		if links[i].Prefix.Contains(a) {
+			return &links[i]
 		}
 	}
 	return nil
+}
+
+// LateMAC cherche l'adresse MAC d'un hôte dont on sait déjà, par un autre
+// moyen, qu'il est là : il s'est annoncé, ou il répond au ping ou en TCP. Le
+// balayage peut l'avoir manqué — certains appareils ne répondent pas à la
+// salve d'interrogations ARP (veille Wi-Fi, borne qui filtre la diffusion) —
+// alors que Windows, lui, a dû apprendre sa MAC pour lui parler.
+//
+// ask : interroger d'abord l'hôte en ARP, seul cette fois ; sinon, ou sans
+// réponse, la table de voisinage du système est lue, sur l'interface du lien
+// seulement. method vaut "arp" ou "neighbor" ; mac est vide si l'hôte n'est
+// sur aucun des liens ou si rien ne donne son adresse.
+func LateMAC(ip netip.Addr, links []Link, ask bool) (mac, method string) {
+	return lateMAC(ip, links, ask, systemProbes())
+}
+
+func lateMAC(ip netip.Addr, links []Link, ask bool, sys probes) (mac, method string) {
+	link := LinkOf(links, ip)
+	if link == nil || link.edge(ip) {
+		return "", ""
+	}
+	if ask && sys.arp != nil {
+		if mac, verdict := sys.arp(ip, link.Source); verdict == arpFound && mac != "" {
+			return mac, "arp"
+		}
+	}
+	for _, n := range sys.neighbors() {
+		if n.IP == ip && n.MAC != "" && link.learned(n) {
+			return n.MAC, "neighbor"
+		}
+	}
+	return "", ""
+}
+
+// learned dit si une ligne de la table de voisinage a été apprise par
+// l'interface de ce lien. Une carte VPN remplit la table d'adresses qu'elle
+// invente, et une seconde carte sur le même réseau a ses propres souvenirs.
+// Sans index d'un côté ou de l'autre, la ligne est acceptée.
+func (l Link) learned(n Neighbor) bool {
+	return l.Index == 0 || n.Index == 0 || n.Index == l.Index
 }
 
 // Sweep sonde toutes les cibles. onHost est appelé pour chaque hôte actif
@@ -140,62 +200,107 @@ func (o *Options) link(a netip.Addr) *Link {
 // onProgress reçoit le nombre d'adresses déjà traitées. Les deux peuvent
 // être appelés depuis plusieurs goroutines.
 func Sweep(ctx context.Context, targets []netip.Addr, opts Options, onHost func(Host), onProgress func(done int)) {
+	if opts.Pace == 0 {
+		opts.Pace = DefaultPace
+	}
 	sweep(ctx, targets, opts, systemProbes(), onHost, onProgress)
 }
 
 func sweep(ctx context.Context, targets []netip.Addr, opts Options, sys probes, onHost func(Host), onProgress func(done int)) {
 	opts.defaults()
+	// Ce que le système savait avant le balayage : voir plus bas.
+	before := map[Neighbor]struct{}{}
+	for _, n := range sys.neighbors() {
+		before[n] = struct{}{}
+	}
 	var (
-		wg     sync.WaitGroup
 		done   atomic.Int64
 		mu     sync.Mutex
 		alive  = map[netip.Addr]string{}   // IP → MAC connue
 		absent = map[netip.Addr]struct{}{} // l'ARP direct a conclu à l'absence
 	)
-	jobs := make(chan netip.Addr)
-	workers := opts.Concurrency
-	if workers > len(targets) {
-		workers = len(targets)
-	}
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer crashlog.Recover("hostdisc.Sweep")
-			defer wg.Done()
-			for ip := range jobs {
-				func() {
-					// Une erreur interne sur une adresse n'arrête pas le balayage.
-					defer crashlog.Recover("détection d'un hôte")
-					switch h, result := probe(ctx, ip, &opts, sys); result {
-					case hostFound:
-						mu.Lock()
-						alive[ip] = h.MAC
-						mu.Unlock()
-						onHost(h)
-					case hostAbsent:
-						mu.Lock()
-						absent[ip] = struct{}{}
-						mu.Unlock()
+	// pass sonde une liste d'adresses, en étalant leur mise en route.
+	pass := func(list []netip.Addr, count bool) {
+		var wg sync.WaitGroup
+		jobs := make(chan netip.Addr)
+		workers := opts.Concurrency
+		if workers > len(list) {
+			workers = len(list)
+		}
+		for i := 0; i < workers; i++ {
+			wg.Add(1)
+			go func() {
+				defer crashlog.Recover("hostdisc.Sweep")
+				defer wg.Done()
+				for ip := range jobs {
+					func() {
+						// Une erreur interne sur une adresse n'arrête pas le balayage.
+						defer crashlog.Recover("détection d'un hôte")
+						switch h, result := probe(ctx, ip, &opts, sys); result {
+						case hostFound:
+							mu.Lock()
+							alive[ip] = h.MAC
+							delete(absent, ip)
+							mu.Unlock()
+							onHost(h)
+						case hostAbsent:
+							mu.Lock()
+							absent[ip] = struct{}{}
+							mu.Unlock()
+						}
+					}()
+					if count && onProgress != nil {
+						onProgress(int(done.Add(1)))
 					}
-				}()
-				if onProgress != nil {
-					onProgress(int(done.Add(1)))
+				}
+			}()
+		}
+		var pace <-chan time.Time
+		if opts.Pace > 0 {
+			tick := time.NewTicker(opts.Pace)
+			defer tick.Stop()
+			pace = tick.C
+		}
+	feed:
+		for i, ip := range list {
+			if pace != nil && i > 0 {
+				select {
+				case <-pace:
+				case <-ctx.Done():
+					break feed
 				}
 			}
-		}()
-	}
-feed:
-	for _, ip := range targets {
-		select {
-		case jobs <- ip:
-		case <-ctx.Done():
-			break feed
+			select {
+			case jobs <- ip:
+			case <-ctx.Done():
+				break feed
+			}
 		}
+		close(jobs)
+		wg.Wait()
 	}
-	close(jobs)
-	wg.Wait()
+	pass(targets, true)
 	if ctx.Err() != nil {
 		return
+	}
+
+	// Seconde demande aux adresses du lien restées muettes. Une demande ARP
+	// part en diffusion, sans accusé de réception : sur un réseau Wi-Fi, un
+	// appareil en veille peut manquer les trois essais que Windows enchaîne
+	// en trois secondes. Reposée quelques secondes plus tard, la question
+	// trouve la plupart de ceux que la première a manqués.
+	if len(targets) <= secondChanceMax {
+		mu.Lock()
+		again := make([]netip.Addr, 0, len(absent))
+		for ip := range absent {
+			again = append(again, ip)
+		}
+		mu.Unlock()
+		sort.Slice(again, func(i, j int) bool { return again[i].Less(again[j]) })
+		pass(again, false)
+		if ctx.Err() != nil {
+			return
+		}
 	}
 
 	// La table de voisinage du système complète le tableau : MAC des hôtes
@@ -214,18 +319,18 @@ feed:
 			continue
 		}
 		// L'ARP direct vient de conclure à l'absence : il est plus récent
-		// que la table, qui garde un moment le souvenir d'un hôte parti.
+		// que la table, qui garde un moment le souvenir d'un hôte parti. Une
+		// ligne qui n'y était pas avant le balayage, ou dont la MAC a changé
+		// depuis, n'est pas un souvenir : l'hôte a parlé pendant le balayage
+		// (il a lui-même interrogé ce poste, ou répondu trop tard à l'ARP).
 		if _, gone := absent[n.IP]; gone {
-			continue
+			if _, old := before[n]; old {
+				continue
+			}
 		}
-		// Seules comptent les lignes apprises par l'interface du lien : une
-		// carte VPN remplit la table d'adresses qu'elle invente, et une
-		// seconde carte sur le même réseau a ses propres souvenirs.
+		// Seules comptent les lignes apprises par l'interface du lien.
 		link := opts.link(n.IP)
-		if link == nil || link.edge(n.IP) {
-			continue
-		}
-		if link.Index != 0 && n.Index != 0 && n.Index != link.Index {
+		if link == nil || link.edge(n.IP) || !link.learned(n) {
 			continue
 		}
 		if known, isAlive := alive[n.IP]; !isAlive || known == "" {

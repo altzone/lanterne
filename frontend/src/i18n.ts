@@ -108,7 +108,17 @@ const dict: Record<string, Entry> = {
   "mac.virtual.full": ["Plage de machines virtuelles : {v}", "Virtual machine range: {v}"],
   "mac.special": ["Spéciale", "Special"],
   "mac.universal": ["Attribuée par le constructeur", "Vendor-assigned"],
-  "mac.unknown": ["Inconnue (hors du lien local)", "Unknown (not on the local link)"],
+  "mac.unknown": ["Inconnue", "Unknown"],
+  "mac.why.offlink": ["Inconnue : hors du réseau de ce poste", "Unknown: not on this computer's network"],
+  "mac.why.offlink.help": [
+    "Cet appareil est joint à travers un routeur ou un VPN. Une adresse MAC ne franchit pas un routeur : seul un poste branché sur le même réseau que lui peut la lire.",
+    "This device is reached through a router or a VPN. A MAC address does not cross a router: only a computer on the same network as the device can read it.",
+  ],
+  "mac.why.silent": ["Non obtenue pendant ce scan", "Not obtained during this scan"],
+  "mac.why.silent.help": [
+    "L'appareil est bien sur ce réseau — il s'y est annoncé — mais il n'a pas répondu aux demandes ARP de ce poste, et Windows ne connaissait pas son adresse non plus. C'est fréquent quand il est en veille ou que la borne Wi-Fi filtre ces demandes. Relancez un scan : l'adresse est notée dès qu'elle est connue.",
+    "The device is on this network (it announced itself) but did not answer this computer's ARP requests, and Windows did not know its address either. This is common when it is asleep or when the Wi-Fi access point filters these requests. Scan again: the address is recorded as soon as it is known.",
+  ],
   "mac.novendor": ["Constructeur non répertorié", "Vendor not registered"],
 
   // Types
