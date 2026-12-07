@@ -12,11 +12,14 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"net"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/model"
 )
 
@@ -86,8 +89,11 @@ func Audit(ctx context.Context, ip string, port int, opts Options) (rep *model.T
 	}
 	defer func() {
 		if swallowPanics {
-			if r := recover(); r != nil && rep.Error == "" && rep.Cert == nil {
-				rep.Error = ErrHandshake + ": réponse inexploitable"
+			if r := recover(); r != nil {
+				crashlog.Report("audit TLS", fmt.Sprintf("panique : %v", r), string(debug.Stack()))
+				if rep.Error == "" && rep.Cert == nil {
+					rep.Error = ErrHandshake + ": réponse inexploitable"
+				}
 			}
 		}
 	}()

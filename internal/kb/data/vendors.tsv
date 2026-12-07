@@ -1,0 +1,272 @@
+# Lanterne — constructeurs et type d'appareil.
+#
+# À partir de la raison sociale du registre IEEE (le propriétaire du bloc
+# d'adresses MAC), dit quel type d'appareil porte le plus souvent une de ces
+# adresses sur un réseau domestique ou de bureau.
+#
+# Colonnes séparées par des tabulations :
+#   clé  type  niveau  autre-type  marque  note
+#
+# clé     suite de mots à retrouver, entiers et dans cet ordre, dans la raison
+#         sociale (casse et ponctuation ignorées). « ^ » en tête : la raison
+#         sociale doit commencer par ces mots. « = » en tête : elle doit être
+#         exactement celle-ci.
+# type    router firewall switch ap computer server phone tablet printer nas
+#         camera tv speaker console iot voip ups industrial
+# niveau  sure    au moins neuf appareils sur dix sont de ce type
+#         likely  ce type domine, d'autres existent (voir autre-type)
+#         mixed   marque présente dans plusieurs familles : simple indice
+#
+# La ligne la plus précise l'emporte : raison sociale exacte, puis la plus
+# longue suite de mots. Chaque clé est vérifiée contre le registre par les
+# tests (go test ./internal/kb) : une clé qui ne correspond à rien échoue.
+
+# ==== Marques de référence ====================================================
+# --- Caméras, vidéosurveillance
+hikvision	camera	sure		Hikvision
+dahua	camera	sure		Dahua
+^axis communications	camera	sure		Axis
+reolink	camera	sure		Reolink
+amcrest	camera	sure		Amcrest
+vivotek	camera	sure		Vivotek
+mobotix	camera	sure		Mobotix
+hanwha vision	camera	sure		Hanwha Vision
+uniview	camera	sure		Uniview
+ezviz	camera	sure		Ezviz
+^arlo	camera	sure		Arlo
+=ring llc	camera	likely	iot	Ring
+wyze	camera	likely	iot	Wyze
+# --- Audio
+^sonos	speaker	sure		Sonos
+^bose	speaker	sure		Bose
+devialet	speaker	sure		Devialet
+lenbrook	speaker	sure		Bluesound
+^d m holdings	speaker	sure		Denon / Marantz
+^harman	speaker	likely		Harman
+libratone	speaker	sure		Libratone
+# --- TV et boîtiers multimédia
+^roku	tv	sure		Roku
+^vizio	tv	sure		Vizio
+hisense	tv	likely	iot	Hisense
+skyworth	tv	likely	router	Skyworth
+^vestel	tv	likely		Vestel
+# --- Consoles
+sony interactive entertainment	console	sure		PlayStation
+sony computer entertainment	console	sure		PlayStation
+^nintendo	console	sure		Nintendo
+^valve	console	likely		Valve
+# --- NAS
+^synology	nas	sure		Synology
+^qnap	nas	sure		QNAP
+asustor	nas	sure		Asustor
+^data robotics	nas	sure		Drobo
+^western digital	nas	likely	computer	Western Digital
+^buffalo	nas	likely	router	Buffalo
+^seagate	nas	likely		Seagate
+^netapp	nas	likely	server	NetApp
+# --- Imprimantes
+^brother industries	printer	sure		Brother
+^lexmark	printer	sure		Lexmark
+^kyocera document	printer	sure		Kyocera
+^kyocera corporation	printer	likely	phone	Kyocera
+^ricoh	printer	sure		Ricoh
+^xerox	printer	sure		Xerox
+konica minolta	printer	sure		Konica Minolta
+^oki	printer	likely		OKI
+^zebra technologies	printer	likely	industrial	Zebra
+^toshiba tec	printer	sure		Toshiba Tec
+^riso	printer	sure		Riso
+pantum	printer	sure		Pantum
+^canon	printer	likely	camera	Canon
+^seiko epson	printer	sure		Epson
+# --- Téléphonie IP
+yealink	voip	sure		Yealink
+^polycom	voip	sure		Polycom
+grandstream	voip	sure		Grandstream
+^snom	voip	sure		Snom
+^gigaset	voip	likely	iot	Gigaset
+^mitel	voip	sure		Mitel
+^aastra	voip	sure		Aastra
+^avaya	voip	likely	switch	Avaya
+fanvil	voip	sure		Fanvil
+audiocodes	voip	sure		AudioCodes
+^sangoma	voip	sure		Sangoma
+^digium	voip	sure		Digium
+obihai	voip	sure		Obihai
+akuvox	voip	sure		Akuvox
+# --- Énergie
+american power conversion	ups	sure		APC
+^eaton	ups	likely	industrial	Eaton
+=rps s p a	ups	sure		Riello
+socomec	ups	likely	industrial	Socomec
+cyberpower	ups	sure		CyberPower
+^vertiv	ups	likely	server	Vertiv
+^liebert	ups	sure		Liebert
+tripp lite	ups	sure		Tripp Lite
+# --- Pare-feu
+^fortinet	firewall	likely	switch	Fortinet
+palo alto networks	firewall	sure		Palo Alto Networks
+^sophos	firewall	likely	ap	Sophos
+^watchguard technologies	firewall	sure		WatchGuard
+sonicwall	firewall	sure		SonicWall
+stormshield	firewall	sure		Stormshield
+^check point	firewall	sure		Check Point
+^barracuda networks	firewall	likely		Barracuda
+# --- Routeurs et box
+^routerboard	router	sure		MikroTik
+draytek	router	sure		DrayTek
+teltonika networks	router	sure		Teltonika
+teltonika	router	likely	iot	Teltonika
+peplink	router	sure		Peplink
+^avm gmbh	router	likely	iot	AVM
+^avm audiovisuelles	router	likely	iot	AVM
+^freebox	router	likely	tv	Freebox
+^sagemcom	router	likely	tv	Sagemcom
+^arcadyan	router	likely		Arcadyan
+^technicolor	router	likely	tv	Technicolor
+^askey	router	likely		Askey
+^sercomm	router	likely	iot	Sercomm
+^vantiva	router	likely	tv	Vantiva
+^kaon	router	likely	tv	Kaon
+^zte	router	likely	phone	ZTE
+^tp link	router	mixed	iot	TP-Link
+^netgear	router	likely	switch	Netgear
+^d link	router	likely	camera	D-Link
+^zyxel	router	likely	switch	Zyxel
+^linksys	router	sure		Linksys
+^cisco linksys	router	sure		Linksys
+^belkin	router	likely	iot	Belkin
+^tenda	router	sure		Tenda
+shen zhen tenda	router	sure		Tenda
+mercusys	router	sure		Mercusys
+^actiontec	router	sure		Actiontec
+^eero	router	sure		eero
+^huawei technologies	router	mixed	phone	Huawei
+# --- Wi-Fi et commutation
+^ruckus	ap	sure		Ruckus
+^cambium	ap	sure		Cambium
+engenius	ap	sure		EnGenius
+^senao	ap	likely		EnGenius
+^mist systems	ap	sure		Mist
+^extreme networks	switch	likely	ap	Extreme Networks
+^ubiquiti	ap	likely	router	Ubiquiti
+^cisco meraki	ap	likely	switch	Cisco Meraki
+^juniper networks	switch	likely	router	Juniper
+^arista networks	switch	sure		Arista
+^arista network	switch	sure		Arista
+^brocade	switch	sure		Brocade
+^mellanox	switch	likely	server	Mellanox
+^allied telesis	switch	sure		Allied Telesis
+netonix	switch	sure		Netonix
+hewlett packard enterprise	switch	mixed	server	HPE
+^cisco systems	switch	mixed	router	Cisco
+# --- Objets connectés et domotique
+^espressif	iot	sure		Espressif
+^tuya	iot	sure		Tuya
+^shelly	iot	sure		Shelly
+hi flying	iot	sure		Hi-Flying
+high flying	iot	sure		Hi-Flying
+bouffalo	iot	sure		Bouffalo Lab
+^beken	iot	sure		Beken
+ai thinker	iot	sure		Ai-Thinker
+philips lighting	iot	sure		Philips Hue
+^signify	iot	sure		Philips Hue
+^nest labs	iot	sure		Google Nest
+^ecobee	iot	sure		ecobee
+^netatmo	iot	likely	camera	Netatmo
+^tado	iot	sure		tado°
+lifi labs	iot	sure		LIFX
+nanoleaf	iot	sure		Nanoleaf
+meross	iot	sure		Meross
+^woan	iot	sure		SwitchBot
+lumi united	iot	sure		Aqara
+yeelink	iot	sure		Yeelight
+roborock	iot	sure		Roborock
+^irobot	iot	sure		iRobot
+^dyson	iot	sure		Dyson
+^somfy	iot	sure		Somfy
+^overkiz	iot	sure		Somfy
+^legrand	iot	likely	industrial	Legrand
+^withings	iot	sure		Withings
+^fitbit	iot	sure		Fitbit
+^garmin	iot	sure		Garmin
+broadlink	iot	sure		BroadLink
+=tesla inc	iot	sure		Tesla
+^enphase	iot	sure		Enphase
+^solaredge	iot	sure		SolarEdge
+^silicon laboratories	iot	likely		Silicon Labs
+^telink	iot	likely		Telink
+^nordic semiconductor	iot	likely		Nordic
+^particle industries	iot	sure		Particle
+chamberlain	iot	sure		Chamberlain
+ikea of sweden	iot	sure		IKEA
+^lutron	iot	sure		Lutron
+^wiz	iot	sure		WiZ
+^xiaomi	phone	mixed	iot	Xiaomi
+beijing xiaomi mobile software	phone	likely	iot	Xiaomi
+# --- Modules réseau (trop répandus pour désigner un type)
+^texas instruments	iot	mixed		Texas Instruments
+^microchip	iot	mixed	industrial	Microchip
+^murata manufacturing	phone	mixed	iot	Murata
+# --- Téléphones
+^oneplus	phone	sure		OnePlus
+guangdong oppo	phone	sure		OPPO
+^vivo mobile	phone	sure		vivo
+^motorola mobility	phone	sure		Motorola
+^hmd global	phone	sure		HMD (Nokia)
+^fairphone	phone	sure		Fairphone
+^nothing technology	phone	sure		Nothing
+^realme	phone	sure		realme
+^honor device	phone	likely	tablet	Honor
+^huawei device	phone	likely	tablet	Huawei
+^samsung electronics	phone	mixed	tv	Samsung
+# --- Grandes marques multi-produits
+^amazon technologies	speaker	mixed	tv	Amazon
+^google	tv	mixed	phone	Google
+^lg electronics	tv	mixed	phone	LG
+lg electronics mobile communications	phone	sure		LG
+^nvidia	tv	mixed	computer	Nvidia
+^apple	phone	mixed	computer	Apple
+# --- Ordinateurs
+^dell	computer	likely	server	Dell
+^lenovo	computer	likely	phone	Lenovo
+^intel corporate	computer	likely		Intel
+^intel corporation	computer	likely	server	Intel
+^asustek computer	computer	likely	router	ASUS
+^micro star	computer	sure		MSI
+^giga byte	computer	sure		Gigabyte
+^acer	computer	sure		Acer
+^asrock	computer	sure		ASRock
+^pegatron	computer	mixed	tv	Pegatron
+^wistron	computer	likely		Wistron
+^quanta	computer	likely	server	Quanta
+^compal	computer	likely	router	Compal
+^clevo	computer	sure		Clevo
+^framework computer	computer	sure		Framework
+^razer	computer	sure		Razer
+^elitegroup	computer	sure		ECS
+^biostar	computer	sure		Biostar
+^hewlett packard	computer	mixed	printer	HP
+^hp inc	computer	mixed	printer	HP
+^microsoft	computer	likely	console	Microsoft
+^raspberry pi	computer	likely	iot	Raspberry Pi
+# --- Serveurs
+^super micro computer	server	sure		Supermicro
+^inspur	server	sure		Inspur
+^fujitsu technology solutions	server	likely	computer	Fujitsu
+# --- Industriel
+^siemens	industrial	likely	voip	Siemens
+^rockwell automation	industrial	sure		Rockwell Automation
+^beckhoff	industrial	sure		Beckhoff
+^wago	industrial	sure		WAGO
+^phoenix contact	industrial	sure		Phoenix Contact
+^moxa	industrial	sure		Moxa
+^schneider electric	industrial	likely	ups	Schneider Electric
+^omron	industrial	likely		Omron
+^advantech	industrial	likely	computer	Advantech
+^lantronix	industrial	sure		Lantronix
+^pilz	industrial	sure		Pilz
+^sick	industrial	sure		SICK
+^keyence	industrial	sure		Keyence
+^abb	industrial	likely		ABB
+^mitsubishi electric	industrial	likely	iot	Mitsubishi Electric

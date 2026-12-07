@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/altzone/lanterne/internal/classify"
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/discovery"
 	"github.com/altzone/lanterne/internal/hostdisc"
 	"github.com/altzone/lanterne/internal/model"
@@ -272,6 +273,7 @@ func (e *Engine) Start(req model.ScanRequest, opts StartOptions) (model.ScanStat
 	}
 	e.emit.Emit(EventState, state)
 	go func() {
+		defer crashlog.Recover("engine.Start")
 		defer close(done)
 		e.run(sc)
 	}()
@@ -304,6 +306,7 @@ func (e *Engine) run(sc *scan) {
 	stopFlush := make(chan struct{})
 	flushed := make(chan struct{})
 	go func() {
+		defer crashlog.Recover("engine.run")
 		defer close(flushed)
 		t := time.NewTicker(250 * time.Millisecond)
 		defer t.Stop()
@@ -322,10 +325,11 @@ func (e *Engine) run(sc *scan) {
 	for i := 0; i < sc.settings.HostConcurrency; i++ {
 		workers.Add(1)
 		go func() {
+			defer crashlog.Recover("engine.run")
 			defer workers.Done()
 			for ip := range sc.queue {
 				if sc.ctx.Err() == nil {
-					e.enrich(sc, ip)
+					e.safeEnrich(sc, ip)
 				}
 				sc.done.Add(1)
 			}
@@ -360,6 +364,7 @@ func (e *Engine) run(sc *scan) {
 	// Balayage ARP / ICMP / TCP.
 	disc.Add(1)
 	go func() {
+		defer crashlog.Recover("engine.run")
 		defer disc.Done()
 		opts := hostdisc.Options{
 			Timeout: time.Duration(sc.settings.PingTimeoutMs) * time.Millisecond,
@@ -396,6 +401,7 @@ func (e *Engine) run(sc *scan) {
 	if sc.settings.Discovery.Enabled {
 		disc.Add(1)
 		go func() {
+			defer crashlog.Recover("engine.run")
 			defer disc.Done()
 			dur := time.Duration(sc.settings.Discovery.DurationSec) * time.Second
 			if sc.profile == model.ProfileQuick && dur > 4*time.Second {
@@ -427,6 +433,13 @@ func (e *Engine) run(sc *scan) {
 	close(stopFlush)
 	<-flushed
 	e.finish(sc)
+}
+
+// safeEnrich analyse un hôte ; une erreur interne sur cet hôte est consignée
+// et n'arrête ni le scan ni le programme.
+func (e *Engine) safeEnrich(sc *scan, ip string) {
+	defer crashlog.Recover("analyse d'un hôte")
+	e.enrich(sc, ip)
 }
 
 func selfOS() string {
@@ -841,6 +854,7 @@ func (e *Engine) Rescan(key string, deep bool) error {
 	// La fiche est republiée pendant l'analyse.
 	stop := make(chan struct{})
 	go func() {
+		defer crashlog.Recover("engine.Rescan")
 		t := time.NewTicker(300 * time.Millisecond)
 		defer t.Stop()
 		for {
@@ -879,6 +893,19 @@ func (e *Engine) Refresh(id string) {
 					d.Name = d.Meta.CustomName
 				}
 			}
+			e.dirty[key] = struct{}{}
+		}
+	}
+	e.mu.Unlock()
+	e.flush(nil)
+}
+
+// RefreshAll recalcule et republie toutes les fiches (la base de
+// connaissances a changé).
+func (e *Engine) RefreshAll() {
+	e.mu.Lock()
+	for key, d := range e.devices {
+		if d.Status != model.StatusGone {
 			e.dirty[key] = struct{}{}
 		}
 	}
@@ -976,9 +1003,11 @@ func (e *Engine) StartListen(iface string) error {
 	}
 	opts := e.discoveryOptions(n, e.store.Settings())
 	go func() {
+		defer crashlog.Recover("engine.StartListen")
 		t := time.NewTicker(500 * time.Millisecond)
 		defer t.Stop()
 		go func() {
+			defer crashlog.Recover("engine.StartListen")
 			_ = discovery.Listen(ctx, opts, func(f discovery.Finding) { e.onFinding(nil, f) })
 		}()
 		for {

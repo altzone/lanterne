@@ -635,3 +635,32 @@ export interface DiagReport {
   checks: DiagCheck[];
   text: string;
 }
+
+// Trace d'un arrêt brutal précédent et erreurs internes rattrapées.
+export interface CrashReport {
+  previous: string;
+  errors: string[] | null;
+  text: string;
+}
+
+export interface KnowledgeSource {
+  name: string;
+  licence: string;
+  revision?: string;
+  count: number;
+}
+
+export interface LearnedRule {
+  id: string;
+  scope: "vendor" | "model";
+  value: string;
+  label?: string;
+  type: string;
+  created: string;
+}
+
+/** Base de connaissances : contenu et règles apprises de l'utilisateur. */
+export interface Knowledge {
+  stats: { vendors: number; rules: number; recog: number; learned: number; sources: KnowledgeSource[] };
+  learned: LearnedRule[];
+}

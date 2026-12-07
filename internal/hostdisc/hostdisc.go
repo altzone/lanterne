@@ -4,6 +4,7 @@ package hostdisc
 
 import (
 	"context"
+	"github.com/altzone/lanterne/internal/crashlog"
 	"net"
 	"net/netip"
 	"strconv"
@@ -87,14 +88,19 @@ func Sweep(ctx context.Context, targets []netip.Addr, opts Options, onHost func(
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
+			defer crashlog.Recover("hostdisc.Sweep")
 			defer wg.Done()
 			for ip := range jobs {
-				if h, ok := probe(ctx, ip, &opts); ok {
-					mu.Lock()
-					alive[ip] = h.MAC
-					mu.Unlock()
-					onHost(h)
-				}
+				func() {
+					// Une erreur interne sur une adresse n'arrête pas le balayage.
+					defer crashlog.Recover("détection d'un hôte")
+					if h, ok := probe(ctx, ip, &opts); ok {
+						mu.Lock()
+						alive[ip] = h.MAC
+						mu.Unlock()
+						onHost(h)
+					}
+				}()
 				if onProgress != nil {
 					onProgress(int(done.Add(1)))
 				}
@@ -197,6 +203,7 @@ func tcpAlive(ctx context.Context, ip netip.Addr, ports []int, timeout time.Dura
 	ch := make(chan res, len(ports))
 	for _, p := range ports {
 		go func(p int) {
+			defer crashlog.Recover("hostdisc.tcpAlive")
 			start := time.Now()
 			d := net.Dialer{}
 			c, err := d.DialContext(ctx, "tcp4", net.JoinHostPort(ip.String(), strconv.Itoa(p)))

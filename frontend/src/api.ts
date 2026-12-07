@@ -1,6 +1,6 @@
 // Pont vers le moteur Go : liaison Wails dans l'application, HTTP + SSE dans
 // un navigateur (serveur de développement).
-import type { Capabilities, Device, DeviceMeta, DiagReport, FeedItem, Hop, MonitorSettings, MonitorState, Network, ProtocolInfo, ScanDiff, ScanRequest, ScanState, ScanSummary, Settings, TLSReport } from "./types";
+import type { Capabilities, CrashReport, Device, DeviceMeta, DiagReport, FeedItem, Hop, Knowledge, MonitorSettings, MonitorState, Network, ProtocolInfo, ScanDiff, ScanRequest, ScanState, ScanSummary, Settings, TLSReport } from "./types";
 
 type Handler = (data: any) => void;
 
@@ -88,6 +88,13 @@ export const api = {
   diagnosticChecks: () => call<string[]>("GetDiagnosticChecks"),
   runDiagnostics: () => call<DiagReport>("RunDiagnostics"),
   saveDiagnostics: () => call<string>("SaveDiagnostics"),
+  crashReport: () => call<CrashReport>("GetCrashReport"),
+  dismissCrashReport: () => call<void>("DismissCrashReport"),
+  reportClientError: (message: string, stack: string) => call<void>("ReportClientError", message, stack),
+  knowledge: () => call<Knowledge>("GetKnowledge"),
+  learnType: (key: string, scope: "vendor" | "model", type: string) => call<Knowledge>("LearnDeviceType", key, scope, type),
+  forgetKnowledge: (id: string) => call<Knowledge>("ForgetKnowledge", id),
+  fingerprint: (key: string) => call<string>("DeviceFingerprint", key),
   protocols: () => call<ProtocolInfo[] | null>("GetProtocols"),
   networks: () => call<Network[]>("GetNetworks"),
   settings: () => call<Settings>("GetSettings"),

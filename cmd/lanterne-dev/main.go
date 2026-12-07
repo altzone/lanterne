@@ -18,6 +18,8 @@ import (
 	"sync"
 
 	"github.com/altzone/lanterne/app"
+	"github.com/altzone/lanterne/internal/crashlog"
+	"github.com/altzone/lanterne/internal/store"
 )
 
 // browser remplace la fenêtre native : les événements partent en SSE.
@@ -140,6 +142,11 @@ func main() {
 	flag.Parse()
 
 	b := &browser{clients: map[chan []byte]struct{}{}, exportDir: filepath.Join(os.TempDir(), "lanterne-exports")}
+	crashDir := *data
+	if crashDir == "" {
+		crashDir = store.DefaultDir()
+	}
+	crashlog.Init(crashDir)
 	application, err := app.New(b, *data)
 	if err != nil {
 		log.Fatal(err)

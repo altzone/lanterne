@@ -118,6 +118,41 @@ func TestClassify(t *testing.T) {
 			typ: m.TypeUPS, minConf: 95,
 		},
 		{
+			// Aucun nom, aucun port : seul le constructeur de la carte parle.
+			name: "prise Meross muette",
+			dev:  m.Device{IP: "192.168.1.61", MAC: "48:E1:E9:12:34:56", TTL: 64},
+			typ:  m.TypeIoT, minConf: 70, vendor: "Meross",
+		},
+		{
+			name: "prise Meross au nom d'hôte sans intérêt",
+			dev: m.Device{IP: "192.168.1.62", MAC: "C4:E7:AE:12:34:56", TTL: 64,
+				Names: []m.NameRecord{{Source: "dns", Name: "host-62.lan"}}, Ports: []m.Port{port(80)}},
+			typ: m.TypeIoT, minConf: 70, vendor: "Meross",
+		},
+		{
+			name: "module Espressif muet",
+			dev:  m.Device{IP: "192.168.1.63", MAC: "24:6F:28:12:34:56", TTL: 255},
+			typ:  m.TypeIoT, minConf: 70, vendor: "Espressif",
+		},
+		{
+			name: "accessoire HomeKit : prise",
+			dev: m.Device{IP: "192.168.1.64", MAC: "DA:22:33:44:55:66",
+				MDNS: []m.MDNSService{{Type: "_hap._tcp", TXT: map[string]string{"ci": "7", "md": "Smart Plug"}}}},
+			typ: m.TypeIoT, minConf: 85,
+		},
+		{
+			name: "caméra reconnue à sa bannière (Recog)",
+			dev: m.Device{IP: "192.168.1.65", TTL: 64,
+				Ports: []m.Port{{Number: 80, Proto: "tcp", Service: "http", HTTP: &m.HTTPInfo{Server: "Netwave IP Camera"}}}},
+			typ: m.TypeCamera, minConf: 60,
+		},
+		{
+			// Une marque présente dans plusieurs familles ne suffit pas seule.
+			name: "Samsung muet",
+			dev:  m.Device{IP: "192.168.1.66", MAC: "00:12:FB:12:34:56", TTL: 64},
+			typ:  m.TypeUnknown,
+		},
+		{
 			name: "hôte muet",
 			dev:  m.Device{IP: "10.0.0.99", TTL: 64},
 			typ:  m.TypeUnknown,
@@ -165,5 +200,23 @@ func TestApplyIdempotent(t *testing.T) {
 	}
 	if d.MACInfo == nil || d.MACInfo.Kind != m.MACRandom {
 		t.Errorf("MAC privée non reconnue : %+v", d.MACInfo)
+	}
+}
+
+// AirPlay est vendu sous licence : l'annoncer ne fait pas d'un téléviseur LG
+// un appareil sous tvOS. Un vrai Apple TV, lui, le reste.
+func TestAirPlayLicensee(t *testing.T) {
+	lg := m.Device{IP: "192.168.1.40", MAC: "64:95:6C:2B:D4:8E",
+		Names: []m.NameRecord{{Source: "dns", Name: "LGwebOSTV.lan"}},
+		MDNS:  []m.MDNSService{{Instance: "[LG] webOS TV OLED55C3", Type: "_airplay._tcp", TXT: map[string]string{"manufacturer": "LG", "model": "OLED55C36LC"}}}}
+	Apply(&lg)
+	if lg.Type != m.TypeTV || lg.OS == "tvOS" {
+		t.Errorf("téléviseur LG : %s / OS %q (%v)", lg.Type, lg.OS, lg.TypeReasons)
+	}
+	atv := m.Device{IP: "192.168.1.41", MAC: "F0:18:98:4C:B1:7A",
+		MDNS: []m.MDNSService{{Instance: "Salon", Type: "_airplay._tcp", TXT: map[string]string{"model": "AppleTV6,2"}}}}
+	Apply(&atv)
+	if atv.Type != m.TypeTV || atv.OS != "tvOS" {
+		t.Errorf("Apple TV : %s / OS %q (%v)", atv.Type, atv.OS, atv.TypeReasons)
 	}
 }

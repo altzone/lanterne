@@ -13,7 +13,7 @@ Un seul exécutable d'environ 15 Mo, sans installation, interface en français e
 |---|---|
 | **Détection des hôtes** | ARP, ICMP et sondes TCP en parallèle ; un /24 est balayé en quelques secondes. Plages libres : `192.168.1.0/24`, `10.0.0.1-50`, adresses isolées. |
 | **Adresses MAC** | Constructeur d'après le registre IEEE embarqué (MA-L, MA-M, MA-S). Repère les adresses **privées aléatoires** des iPhone, Android et Windows récents, et les plages des **machines virtuelles** (VMware, Hyper-V, Proxmox, VirtualBox, Docker…). |
-| **Type d'appareil** | Routeur, switch, point d'accès, NAS, imprimante, caméra, téléphone, TV, console, onduleur… avec un indice de confiance et la liste des indices retenus. |
+| **Type d'appareil** | Routeur, switch, point d'accès, NAS, imprimante, caméra, téléphone, TV, console, onduleur, objet connecté… avec un indice de confiance et la liste des indices retenus. S'appuie sur une [base de connaissances](docs/connaissances.md) embarquée (constructeurs, noms d'usine, bannières) que l'on peut corriger : un type rectifié à la main s'applique, si on le veut, à tout le constructeur ou au modèle. |
 | **Ports et services** | Scan TCP rapide puis identification active : SSH, HTTP(S), SMB, RDP, LDAP, bases de données, MQTT, RTSP, SIP, IPP… Trois profils : rapide, standard, approfondi. |
 | **SSL / TLS** | Certificat (sujet, émetteur, dates, SAN, clé, signature), chaîne de confiance, concordance du nom, versions SSL 2.0 à TLS 1.3, suites faibles, STARTTLS (SMTP, IMAP, POP3, FTP, LDAP, PostgreSQL, RDP). Note de A à F et vue d'ensemble des certificats, les plus urgents d'abord. |
 | **SNMP** | v1, v2c et v3. Système, interfaces et débits, consommables d'imprimante, onduleurs, et **topologie** : tables ARP et de commutation, voisins LLDP et CDP, port de switch de chaque appareil. |
@@ -61,6 +61,8 @@ Lanterne-amd64.exe --diag
 ```
 
 Le rapport ne contient ni nom de poste, ni nom de compte, ni adresse IP publique ; les adresses MAC y sont réduites à leur préfixe constructeur.
+
+Si Lanterne se ferme tout seul, la cause est écrite dans un journal (`crash.log`, dans le dossier de données). Au lancement suivant, un bandeau propose de copier ce rapport ; il reste disponible dans Réglages → Diagnostic.
 
 ## Ce que Lanterne envoie sur le réseau
 
@@ -136,13 +138,17 @@ internal/
   igd/                  passerelle : UPnP IGD et NAT-PMP
   shares/               partages SMB, AFP, Time Machine
   classify/             type, système et modèle de chaque appareil
+  kb/                   base de connaissances : constructeurs, règles, bannières
   nmap/                 pilotage facultatif de Nmap
   store/                réglages, appareils connus, historique
   export/               CSV, JSON, rapport HTML
   secret/               chiffrement des mots de passe (DPAPI)
   diag/                 diagnostic du poste
+  crashlog/             journal des arrêts anormaux
   demo/                 réseau de démonstration
 tools/ouigen/           fabrique le registre des constructeurs
+tools/kbgen/            importe les données de Recog et de Home Assistant
+docs/connaissances.md   format de la base de connaissances, comment y contribuer
 ```
 
 Mettre à jour le registre des constructeurs à partir des fichiers CSV de l'[IEEE](https://standards.ieee.org/products-programs/regauth/) :
@@ -150,6 +156,8 @@ Mettre à jour le registre des constructeurs à partir des fichiers CSV de l'[IE
 ```bash
 go run ./tools/ouigen oui.csv mam.csv oui36.csv
 ```
+
+La base de connaissances (types d'appareil par constructeur, règles, bannières) est décrite dans [docs/connaissances.md](docs/connaissances.md), avec la commande qui régénère les données importées.
 
 ## Licence
 
@@ -164,5 +172,7 @@ It finds hosts (ARP, ICMP, TCP), names the MAC vendor, flags private random and 
 Lanterne is read-only: it never writes to a share and never changes a router setting. Share listing uses your Windows session by default, on private addresses only; turn it off in settings on networks you do not control. Only scan networks you administer or are authorised to test.
 
 If something does not work, run the built-in diagnostics (Settings → Diagnostics, or `Lanterne-amd64.exe --diag`): it checks every mechanism scanning relies on and writes a text report.
+
+Device types rely on an embedded knowledge base (MAC vendors, factory host names, banner fingerprints from Rapid7 Recog, discovery tables from Home Assistant). It is plain data you can correct, and a type fixed by hand can be applied to a whole vendor or model: see [docs/connaissances.md](docs/connaissances.md) (in French).
 
 Build with `wails build -platform windows/amd64,windows/arm64`; run the tests with `go test ./...`.

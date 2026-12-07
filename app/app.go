@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/demo"
 	"github.com/altzone/lanterne/internal/discovery"
 	"github.com/altzone/lanterne/internal/engine"
@@ -70,6 +71,7 @@ func New(p Platform, dataDir string) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	openKnowledge(st.Dir())
 	a := &App{platform: p, store: st, pings: map[string]context.CancelFunc{}}
 	a.engine = engine.New(p, st)
 	a.monitor = newMonitor(a)
@@ -486,6 +488,7 @@ func (a *App) StartPing(ip string) error {
 	a.pings[ip] = cancel
 	a.mu.Unlock()
 	go func() {
+		defer crashlog.Recover("app.StartPing")
 		t := time.NewTicker(time.Second)
 		defer t.Stop()
 		for seq := 1; ; seq++ {

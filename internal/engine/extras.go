@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/igd"
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/shares"
@@ -169,6 +170,7 @@ func (e *Engine) extras(sc *scan) {
 	for _, g := range gateways {
 		wg.Add(1)
 		go func(g job) {
+			defer crashlog.Recover("engine.extras")
 			defer wg.Done()
 			select {
 			case sem <- struct{}{}:

@@ -25,6 +25,7 @@ import (
 
 	"github.com/altzone/lanterne/app"
 	"github.com/altzone/lanterne/frontend"
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/diag"
 	"github.com/altzone/lanterne/internal/store"
 )
@@ -213,6 +214,9 @@ func runDiag(args []string) int {
 }
 
 func main() {
+	// Avant tout le reste : une fin brutale laisse sa trace dans le dossier
+	// de données, et le lancement suivant la propose.
+	crashlog.Init(store.DefaultDir())
 	if len(os.Args) > 1 {
 		switch strings.ToLower(os.Args[1]) {
 		case "--diag", "-diag", "/diag":

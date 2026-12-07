@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/altzone/lanterne/internal/kb"
 	m "github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/oui"
 )
@@ -18,7 +19,7 @@ import (
 type evidence struct {
 	typ    string
 	score  int    // 0-100
-	family string // "text","host","mdns","upnp","wsd","netbios","snmp","ports","vendor","mac","role","ttl","nmap","neighbor","shares","gateway"
+	family string // "text","host","mdns","upnp","wsd","netbios","snmp","ports","vendor","mac","role","ttl","nmap","neighbor","shares","gateway","kb","recog","learned"
 	reason string // "famille|détail", traduit par l'interface
 }
 
@@ -27,6 +28,7 @@ type collector struct {
 	os     string
 	osRank int
 	vendor string
+	model  string // modèle tiré d'une empreinte, faute de mieux
 }
 
 func (c *collector) add(typ string, score int, family, detail string) {
@@ -84,21 +86,41 @@ func Apply(d *m.Device) {
 	fromNeighbors(c, d)
 	fromShares(c, d)
 	fromGateway(c, d)
+	fromKB(c, d)
 
 	// --- Constructeur ---
+	registrant := ""
+	if d.MACInfo != nil {
+		registrant = d.MACInfo.Vendor
+	}
+	var known kb.VendorInfo
+	var isKnown bool
+	if registrant != "" {
+		known, isKnown = kb.Vendor(registrant)
+	}
 	if macVendor != "" {
 		d.Vendor = macVendor
+		// La base connaît parfois un nom plus court que la raison sociale :
+		// « Meross » pour « Chengdu Meross Technology ».
+		if isKnown && known.Brand != "" && len(known.Brand) < len(macVendor) && kb.BrandIn(known.Brand, registrant) {
+			d.Vendor = known.Brand
+		}
 	} else if d.Vendor == "" || d.MACInfo == nil {
 		if v := vendorFromOther(d, c); v != "" {
 			d.Vendor = v
 		}
 	}
-	if d.Vendor != "" {
-		for _, p := range vendorPriors {
-			if p.re.MatchString(d.Vendor) {
-				c.add(p.typ, p.score, "vendor", d.Vendor)
-				break
-			}
+	if !isKnown && d.Vendor != "" {
+		known, isKnown = kb.Vendor(d.Vendor)
+	}
+	if isKnown {
+		detail := d.Vendor
+		if known.Brand != "" && !kb.BrandIn(known.Brand, detail) {
+			detail += " (" + known.Brand + ")"
+		}
+		c.add(known.Type, known.Score, "vendor", detail)
+		if known.Alt != "" {
+			c.add(known.Alt, known.AltScore, "vendor", detail)
 		}
 	}
 
@@ -148,9 +170,35 @@ func Apply(d *m.Device) {
 	if d.Model == "" {
 		d.Model = modelOf(d)
 	}
+	if d.Model == "" {
+		d.Model = c.model
+	}
 
 	// --- Nom ---
 	d.Name = bestName(d)
+}
+
+// fromKB interroge la base de connaissances : règles croisant plusieurs
+// signaux, empreintes de bannières, règles apprises de l'utilisateur.
+func fromKB(c *collector, d *m.Device) {
+	known := d.Model
+	if known == "" {
+		known = modelOf(d)
+	}
+	for _, h := range kb.Lookup(d, known) {
+		if h.Type != "" {
+			c.add(h.Type, h.Score, h.Family, h.Detail)
+		}
+		if h.Vendor != "" && c.vendor == "" {
+			c.vendor = h.Vendor
+		}
+		if h.Model != "" && c.model == "" {
+			c.model = h.Model
+		}
+		if h.OS != "" {
+			c.setOS(h.OS, 3)
+		}
+	}
 }
 
 // decide combine les indices : maximum par famille, puis « OU bruité » entre
@@ -382,15 +430,8 @@ func fromMDNS(c *collector, d *m.Device) {
 			c.setOS("Google Cast", 2)
 		case "_hap._tcp":
 			// Catégorie d'accessoire HomeKit (clé "ci").
-			switch s.TXT["ci"] {
-			case "17":
-				c.add(m.TypeCamera, 85, "mdns", "HomeKit: camera")
-			case "31", "32", "35":
-				c.add(m.TypeTV, 80, "mdns", "HomeKit: TV")
-			case "26":
-				c.add(m.TypeSpeaker, 80, "mdns", "HomeKit: speaker")
-			case "33":
-				c.add(m.TypeRouter, 70, "mdns", "HomeKit: router")
+			if cat, ok := homekitCategories[s.TXT["ci"]]; ok {
+				c.add(cat.typ, cat.score, "mdns", "HomeKit: "+cat.name)
 			}
 		case "_device-info._tcp":
 			if v := s.TXT["osxvers"]; v != "" {
@@ -809,6 +850,11 @@ func vendorFromOther(d *m.Device, c *collector) string {
 func inferOS(c *collector, d *m.Device) {
 	if d.IsSelf {
 		return
+	}
+	// AirPlay et HomeKit sont aussi vendus sous licence : un téléviseur LG ou
+	// une enceinte Sonos qui les annoncent ne tournent pas sous un système Apple.
+	if c.os == "Apple" && d.Vendor != "" && d.Vendor != "Apple" {
+		c.os, c.osRank = "", 0
 	}
 	// Un appareil Apple identifié comme téléphone ou tablette tourne sous iOS.
 	if c.os == "Apple" || (c.os == "" && d.Vendor == "Apple") {

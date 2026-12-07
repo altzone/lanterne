@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/altzone/lanterne/internal/crashlog"
 	"net"
 	"sort"
 	"strconv"
@@ -173,6 +174,7 @@ func Scan(ctx context.Context, ip string, ports []int, opts Options, onOpen func
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
+			defer crashlog.Recover("portscan.Scan")
 			defer wg.Done()
 			for port := range jobs {
 				if !probe(ctx, ip, port, timeout) {

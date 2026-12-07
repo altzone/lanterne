@@ -6,10 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime/debug"
 	"time"
 
 	"github.com/gosnmp/gosnmp"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/model"
 )
 
@@ -100,6 +102,7 @@ func (c *collector) note(section string, err error) {
 func Probe(ctx context.Context, ip string, cfg Config, depth Depth) (info *model.SNMPInfo, err error) {
 	defer func() {
 		if r := recover(); r != nil {
+			crashlog.Report("SNMP", fmt.Sprintf("panique : %v", r), string(debug.Stack()))
 			err = fmt.Errorf("snmp: erreur interne sur %s: %v", ip, r)
 		}
 	}()
@@ -179,6 +182,7 @@ func credentialFor(cfg Config, info *model.SNMPInfo) (credential, error) {
 func Topology(ctx context.Context, ip string, cfg Config, info *model.SNMPInfo) (topo *model.SNMPTopology, err error) {
 	defer func() {
 		if r := recover(); r != nil {
+			crashlog.Report("SNMP", fmt.Sprintf("panique : %v", r), string(debug.Stack()))
 			err = fmt.Errorf("snmp: erreur interne sur %s: %v", ip, r)
 		}
 	}()

@@ -7,13 +7,16 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"fmt"
 	"net"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/model"
 )
 
@@ -73,7 +76,9 @@ func identify(ctx context.Context, ip string, port int, opts Options, target str
 	defer func() {
 		if swallowPanics {
 			// On garde ce qui a été collecté jusque-là.
-			_ = recover()
+			if r := recover(); r != nil {
+				crashlog.Report("identification d'un service", fmt.Sprintf("panique : %v", r), string(debug.Stack()))
+			}
 		}
 		pr.finish()
 	}()

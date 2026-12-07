@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"time"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/diag"
 )
 
@@ -23,6 +25,7 @@ func DiagnosticOptions(a *App) diag.Options {
 		DataDir:  a.store.Dir(),
 		NmapPath: a.store.Settings().Nmap.Path,
 	}
+	opts.Notes = crashlog.Summary()
 	if nt, ok := a.platform.(notifyTester); ok {
 		opts.Notify = func() error {
 			return nt.TestNotify("Lanterne", "Notification de test du diagnostic.")
@@ -76,4 +79,30 @@ func (a *App) SaveDiagnostics() (string, error) {
 	name := fmt.Sprintf("lanterne-diagnostic-%s.txt", time.Now().Format("2006-01-02-1504"))
 	// Marque d'ordre des octets : le Bloc-notes lit ainsi les accents.
 	return a.platform.SaveFile(name, []byte("\ufeff"+text))
+}
+
+// CrashReport regroupe la trace d'un arrêt brutal précédent et les erreurs
+// internes rattrapées depuis le lancement.
+type CrashReport struct {
+	Previous string   `json:"previous"`
+	Errors   []string `json:"errors"`
+	Text     string   `json:"text"` // l'ensemble, prêt à transmettre
+}
+
+// GetCrashReport indique si Lanterne s'est arrêté brutalement la fois
+// précédente, et ce qui a été rattrapé depuis le lancement.
+func (a *App) GetCrashReport() CrashReport {
+	text := crashlog.Summary()
+	if text != "" {
+		text = fmt.Sprintf("Lanterne %s — %s/%s\n\n%s", Version, runtime.GOOS, runtime.GOARCH, text)
+	}
+	return CrashReport{Previous: crashlog.Previous(), Errors: crashlog.Recent(), Text: text}
+}
+
+// DismissCrashReport oublie la trace de l'arrêt brutal précédent.
+func (a *App) DismissCrashReport() { crashlog.ClearPrevious() }
+
+// ReportClientError consigne une erreur survenue dans l'interface.
+func (a *App) ReportClientError(message, stack string) {
+	crashlog.Report("interface", message, stack)
 }

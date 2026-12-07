@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/oui"
 	"github.com/altzone/lanterne/internal/snmp"
@@ -60,6 +61,7 @@ func (e *Engine) topology(sc *scan) {
 	for _, t := range targets {
 		wg.Add(1)
 		go func(t target) {
+			defer crashlog.Recover("engine.topology")
 			defer wg.Done()
 			select {
 			case sem <- struct{}{}:

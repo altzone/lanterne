@@ -9,6 +9,7 @@ import { run } from "../lib/util";
 import { applySettings } from "../App";
 import { Button, Field, Segmented, Toggle } from "../components/ui";
 import { Diagnostics } from "../components/Diagnostics";
+import { KnowledgeCard } from "../components/Knowledge";
 
 const AUTH = ["", "MD5", "SHA", "SHA224", "SHA256", "SHA384", "SHA512"];
 const PRIV = ["", "DES", "AES", "AES192", "AES256", "AES192C", "AES256C"];
@@ -359,6 +360,10 @@ export function SettingsView() {
               {t("set.demo")}
             </Button>
           </div>
+        </Card>
+
+        <Card title={t("set.kb")}>
+          <KnowledgeCard />
         </Card>
 
         <Card title={t("set.diag")}>

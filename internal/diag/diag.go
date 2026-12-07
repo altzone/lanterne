@@ -66,6 +66,7 @@ type Options struct {
 	DataDir  string       // dossier de données à éprouver
 	NmapPath string       // chemin de Nmap choisi dans les réglages
 	Notify   func() error // envoie une notification de test (facultatif)
+	Notes    string       // texte ajouté à la fin du rapport (arrêt brutal précédent...)
 
 	OnStart func(id string) // appelé avant chaque vérification
 	OnCheck func(c Check)   // appelé après chaque vérification
@@ -137,6 +138,9 @@ func Run(ctx context.Context, opts Options) Report {
 	}
 	rep.DurationMs = time.Since(start).Milliseconds()
 	rep.Text = rep.text()
+	if opts.Notes != "" {
+		rep.Text += "\n" + opts.Notes
+	}
 	return rep
 }
 

@@ -76,7 +76,7 @@ export function tlsSeverity(d: Device): Severity {
   return sev;
 }
 
-export async function copyText(text: string) {
+export async function copyText(text: string, message?: string) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -89,7 +89,8 @@ export async function copyText(text: string) {
     document.execCommand("copy");
     ta.remove();
   }
-  toast("success", t("action.copied"), text.length > 80 ? text.slice(0, 80) + "…" : text);
+  if (message) toast("success", message);
+  else toast("success", t("action.copied"), text.length > 80 ? text.slice(0, 80) + "…" : text);
 }
 
 /** Lance une action asynchrone et affiche l'erreur éventuelle. */

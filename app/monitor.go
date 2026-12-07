@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/engine"
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/netinfo"
@@ -152,6 +153,7 @@ func (m *monitor) pass(ctx context.Context, cfg model.MonitorSettings) {
 	}
 	done := make(chan struct{})
 	go func() {
+		defer crashlog.Recover("app.pass")
 		m.app.engine.Wait()
 		close(done)
 	}()

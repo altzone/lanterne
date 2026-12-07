@@ -18,6 +18,7 @@ import { HistoryView } from "./views/HistoryView";
 import { MonitorView } from "./views/MonitorView";
 import { SettingsView } from "./views/SettingsView";
 import { Logo } from "./components/Icons";
+import { CrashNotice } from "./components/CrashNotice";
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -142,6 +143,7 @@ export function App() {
     <div className="app" key={lang}>
       <Sidebar />
       <div className="main">
+        <CrashNotice />
         <ScanBar />
         <div className="content">
           {view === "devices" && <DevicesView />}

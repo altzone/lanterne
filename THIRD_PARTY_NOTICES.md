@@ -23,6 +23,9 @@ Les autres modules listés dans `go.mod` et `frontend/package-lock.json` sont de
 ## Données / Data
 
 - **Registre des constructeurs (OUI)** : `internal/oui/data/oui.txt.gz` est dérivé du registre public de l'IEEE Registration Authority (MA-L, MA-M, MA-S). *Derived from the public IEEE Registration Authority registry.*
+- **Empreintes de bannières** : `internal/kb/data/recog.json.gz` est dérivé de [Rapid7 Recog](https://github.com/rapid7/recog) (licence BSD 2-Clause, texte dans `docs/licences/Recog-BSD-2-Clause.txt`). Les empreintes sont filtrées et converties par `tools/kbgen`. *Derived from Rapid7 Recog, BSD 2-Clause; fingerprints are filtered and converted by `tools/kbgen`.*
+- **Règles de découverte** : `internal/kb/data/homeassistant.json.gz` est dérivé des tables de découverte (DHCP, Zeroconf, SSDP) de [Home Assistant](https://github.com/home-assistant/core) (licence Apache 2.0, texte dans `docs/licences/Apache-2.0.txt`). Les règles sont filtrées, converties et associées à un type d'appareil par `tools/kbgen`. *Derived from the Home Assistant discovery tables, Apache 2.0; rules are filtered, converted and mapped to a device type by `tools/kbgen`.*
+- **Table des constructeurs** : `internal/kb/data/vendors.tsv` et `internal/kb/data/rules.json` sont propres à Lanterne (licence MIT). *Lanterne's own data, MIT.*
 
 ## Outils de construction / Build tools
 

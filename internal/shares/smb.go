@@ -8,12 +8,14 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 
 	smb2 "github.com/hirochachacha/go-smb2"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/model"
 )
 
@@ -335,6 +337,7 @@ func (t *smbTarget) viaLibrary(ctx context.Context, domain, user, password strin
 	// d'une réponse est traitée comme une panne de l'hôte.
 	defer func() {
 		if r := recover(); r != nil {
+			crashlog.Report("partages SMB", fmt.Sprintf("panique : %v", r), string(debug.Stack()))
 			list, err = nil, errLibraryPanic
 		}
 	}()

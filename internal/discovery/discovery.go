@@ -13,9 +13,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"runtime/debug"
 	"sync"
 	"time"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/model"
 )
 
@@ -258,6 +260,7 @@ func (s *session) emit(f Finding) {
 func (s *session) recoverPanic(proto string) {
 	if r := recover(); r != nil {
 		s.logf("%s : erreur interne récupérée : %v", proto, r)
+		crashlog.Report("découverte "+proto, fmt.Sprintf("panique : %v", r), string(debug.Stack()))
 	}
 }
 

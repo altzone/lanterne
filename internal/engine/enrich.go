@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/discovery"
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/nmap"
@@ -49,6 +50,7 @@ func (e *Engine) enrichKey(sc *scan, key, ip string) {
 	// Nom DNS inverse.
 	wg.Add(1)
 	go func() {
+		defer crashlog.Recover("engine.enrichKey")
 		defer wg.Done()
 		rctx, rcancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 		defer rcancel()
@@ -70,6 +72,7 @@ func (e *Engine) enrichKey(sc *scan, key, ip string) {
 	if sc.settings.Discovery.Enabled {
 		wg.Add(1)
 		go func() {
+			defer crashlog.Recover("engine.enrichKey")
 			defer wg.Done()
 			opts := e.discoveryOptions(sc.network, sc.settings)
 			for _, f := range discovery.ProbeHost(ctx, ip, opts) {
@@ -93,6 +96,7 @@ func (e *Engine) enrichKey(sc *scan, key, ip string) {
 	if sc.settings.SNMP.Enabled {
 		wg.Add(1)
 		go func() {
+			defer crashlog.Recover("engine.enrichKey")
 			defer wg.Done()
 			depth := snmp.DepthFull
 			if sc.profile == model.ProfileQuick {
@@ -169,6 +173,7 @@ func (e *Engine) enrichKey(sc *scan, key, ip string) {
 	for _, p := range open {
 		idWG.Add(1)
 		go func(p int) {
+			defer crashlog.Recover("engine.enrichKey")
 			defer idWG.Done()
 			select {
 			case idSem <- struct{}{}:
@@ -217,6 +222,7 @@ func (e *Engine) enrichKey(sc *scan, key, ip string) {
 		for _, p := range tlsPorts {
 			tlsWG.Add(1)
 			go func(p int, startTLS string) {
+				defer crashlog.Recover("engine.enrichKey")
 				defer tlsWG.Done()
 				select {
 				case tlsSem <- struct{}{}:

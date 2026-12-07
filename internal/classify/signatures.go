@@ -167,52 +167,6 @@ var hostSignatures = []signature{
 	sig(`^(ps[345]|playstation|xbox|nintendo)`, m.TypeConsole, 88),
 }
 
-// vendorPrior associe un constructeur (nom court) à un type probable. Le
-// score reste modéré : c'est un indice, pas une preuve.
-type vendorPrior struct {
-	re    *regexp.Regexp
-	typ   string
-	score int
-}
-
-func vp(pattern, typ string, score int) vendorPrior {
-	return vendorPrior{regexp.MustCompile(`(?i)` + pattern), typ, score}
-}
-
-var vendorPriors = []vendorPrior{
-	vp(`^(hikvision|dahua|axis|reolink|amcrest|vivotek|mobotix|hanwha|uniview|foscam|ezviz|arlo)`, m.TypeCamera, 80),
-	vp(`^ring\b`, m.TypeCamera, 55),
-	vp(`^(sonos)`, m.TypeSpeaker, 90),
-	vp(`^(bose|devialet|bluesound|denon|marantz|harman|libratone)`, m.TypeSpeaker, 72),
-	vp(`^(roku|vizio|hisense|tcl|skyworth|vestel)`, m.TypeTV, 70),
-	vp(`^(sony playstation|nintendo)`, m.TypeConsole, 88),
-	vp(`^(synology|qnap|asustor|terramaster|drobo)`, m.TypeNAS, 85),
-	vp(`^(western digital|buffalo|seagate|netapp)`, m.TypeNAS, 50),
-	vp(`^(brother|lexmark|kyocera|ricoh|xerox|konica minolta|oki|zebra|sharp|toshiba tec|riso|pantum)`, m.TypePrinter, 68),
-	vp(`^(canon|epson)`, m.TypePrinter, 55),
-	vp(`^(yealink|polycom|poly|grandstream|snom|gigaset|mitel|aastra|avaya|fanvil|htek|audiocodes|sangoma|digium|obihai|akuvox)`, m.TypeVoIP, 80),
-	vp(`^(apc|eaton|riello|socomec|cyberpower|vertiv|liebert|tripp)`, m.TypeUPS, 65),
-	vp(`^(fortinet|palo alto|sophos|watchguard|sonicwall|stormshield|check point|barracuda)`, m.TypeFirewall, 72),
-	vp(`^(mikrotik|draytek|teltonika|peplink|avm|freebox|sagemcom|arcadyan|technicolor|askey|sercomm|zte|vantiva|compal|kaon|bouygues|iliad|sfr|orange)`, m.TypeRouter, 55),
-	vp(`^(tp-link|netgear|d-link|zyxel|linksys|belkin|asus|tenda|mercusys|actiontec|eero|huawei)`, m.TypeRouter, 28),
-	vp(`^(ruckus|aruba|cambium|engenius|mist|aerohive|extreme|ubiquiti|cisco meraki)`, m.TypeAccessPoint, 45),
-	vp(`^(juniper|arista|brocade|mellanox|allied|netonix|hpe)`, m.TypeSwitch, 40),
-	vp(`^cisco`, m.TypeSwitch, 30),
-	vp(`^(espressif|tuya|shelly|itead|hi-flying|bouffalo|beken|ai-thinker|philips hue|nest|ecobee|netatmo|tado|lifx|nanoleaf|meross|wyze|switchbot|aqara|lumi|xiaomi|yeelight|roborock|irobot|dyson|somfy|legrand|withings|fitbit|garmin|sonoff|broadlink|tesla|enphase|solaredge|silicon lab|telink|nordic|particle|rachio|chamberlain|ikea|signify|lutron|wiz)`, m.TypeIoT, 62),
-	vp(`^(texas instruments|microchip|realtek semi|azurewave|murata|lite-on|quectel|fn-link|shenzhen)`, m.TypeIoT, 22),
-	vp(`^(oneplus|oppo|vivo|motorola|hmd|fairphone|nothing|realme|tecno|infinix|honor|zte mobile)`, m.TypePhone, 62),
-	vp(`^(samsung)`, m.TypePhone, 25),
-	vp(`^(amazon)`, m.TypeSpeaker, 35),
-	vp(`^(google)`, m.TypeTV, 28),
-	vp(`^(lg)`, m.TypeTV, 30),
-	vp(`^(nvidia)`, m.TypeTV, 30),
-	vp(`^(dell|lenovo|intel|asus|msi|gigabyte|acer|micro-star|asrock|pegatron|wistron|quanta|compal|clevo|framework|razer|elitegroup|biostar|hp$|microsoft)`, m.TypeComputer, 38),
-	vp(`^(raspberry pi)`, m.TypeComputer, 55),
-	vp(`^(supermicro|inspur|hpe$|fujitsu)`, m.TypeServer, 50),
-	vp(`^(siemens|rockwell|beckhoff|wago|phoenix contact|moxa|schneider electric|omron|advantech|lantronix|b&r|pilz|sick|keyence|abb|mitsubishi electric)`, m.TypeIndustrial, 62),
-	vp(`^(vmware|proxmox|xensource|parallels|nutanix)`, m.TypeVM, 60),
-}
-
 // mdnsTypes associe un type de service DNS-SD à un type d'équipement.
 var mdnsTypes = map[string]struct {
 	typ   string
@@ -240,6 +194,28 @@ var mdnsTypes = map[string]struct {
 	"_axis-video._tcp": {m.TypeCamera, 92}, "_rtsp._tcp": {m.TypeCamera, 55}, "_psia._tcp": {m.TypeCamera, 85},
 	"_nut._tcp": {m.TypeUPS, 70}, "_sip._udp": {m.TypeVoIP, 60}, "_sip._tcp": {m.TypeVoIP, 60},
 	"_xbox._tcp": {m.TypeConsole, 85},
+}
+
+// homekitCategories : catégorie d'accessoire annoncée par un appareil
+// HomeKit (clé TXT "ci" du service _hap._tcp).
+var homekitCategories = map[string]struct {
+	typ   string
+	score int
+	name  string
+}{
+	"2": {m.TypeIoT, 80, "bridge"}, "3": {m.TypeIoT, 85, "fan"}, "4": {m.TypeIoT, 85, "garage door"},
+	"5": {m.TypeIoT, 85, "light bulb"}, "6": {m.TypeIoT, 85, "door lock"}, "7": {m.TypeIoT, 85, "outlet"},
+	"8": {m.TypeIoT, 85, "switch"}, "9": {m.TypeIoT, 85, "thermostat"}, "10": {m.TypeIoT, 85, "sensor"},
+	"11": {m.TypeIoT, 85, "security system"}, "12": {m.TypeIoT, 85, "door"}, "13": {m.TypeIoT, 85, "window"},
+	"14": {m.TypeIoT, 85, "window covering"}, "15": {m.TypeIoT, 85, "programmable switch"},
+	"16": {m.TypeAccessPoint, 75, "range extender"}, "17": {m.TypeCamera, 85, "camera"},
+	"18": {m.TypeCamera, 85, "video doorbell"}, "19": {m.TypeIoT, 85, "air purifier"},
+	"20": {m.TypeIoT, 85, "heater"}, "21": {m.TypeIoT, 85, "air conditioner"}, "22": {m.TypeIoT, 85, "humidifier"},
+	"23": {m.TypeIoT, 85, "dehumidifier"}, "24": {m.TypeTV, 85, "Apple TV"}, "25": {m.TypeSpeaker, 85, "HomePod"},
+	"26": {m.TypeSpeaker, 80, "speaker"}, "27": {m.TypeRouter, 75, "AirPort"}, "28": {m.TypeIoT, 85, "sprinkler"},
+	"29": {m.TypeIoT, 85, "faucet"}, "30": {m.TypeIoT, 85, "shower"}, "31": {m.TypeTV, 80, "TV"},
+	"32": {m.TypeTV, 80, "remote"}, "33": {m.TypeRouter, 70, "router"}, "34": {m.TypeSpeaker, 80, "audio receiver"},
+	"35": {m.TypeTV, 80, "set-top box"}, "36": {m.TypeTV, 80, "streaming stick"},
 }
 
 // upnpTypes : fragments de deviceType UPnP (comparaison en minuscules).

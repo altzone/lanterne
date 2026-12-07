@@ -5,7 +5,7 @@ import { api } from "../../api";
 import { getState } from "../../store";
 import { fmtAgo, fmtDateTime, fmtRtt, has, t, typeLabel } from "../../i18n";
 import type { Device, DeviceMeta } from "../../types";
-import { changeLabel, macKind, run, splitReason } from "../../lib/util";
+import { changeLabel, copyText, macKind, run, splitReason } from "../../lib/util";
 import { Badge, Button, KV, Meter, Section, Toggle } from "../ui";
 
 const TYPES = [
@@ -34,6 +34,12 @@ function MetaForm({ d }: { d: Device }) {
   const forget = async () => {
     if (window.confirm(t("detail.forget.confirm"))) await run(api.forget(d.id, d.key));
   };
+  // Une correction enregistrée peut être généralisée au constructeur ou au modèle.
+  const saved = d.meta?.typeOverride ?? "";
+  const canVendor = d.macInfo?.kind === "universal" && !!d.macInfo.vendor && !!d.vendor;
+  const learn = async (scope: "vendor" | "model") => {
+    await run(api.learnType(d.key, scope, saved), t("learn.done"));
+  };
 
   return (
     <form
@@ -58,6 +64,21 @@ function MetaForm({ d }: { d: Device }) {
           ))}
         </select>
       </label>
+      {saved && !dirty && (canVendor || d.model) && (
+        <p className="learn field-wide">
+          <span className="dim">{t("learn.intro")}</span>
+          {canVendor && (
+            <button type="button" className="link" onClick={() => void learn("vendor")}>
+              {t("learn.vendor", { v: d.vendor ?? "" })}
+            </button>
+          )}
+          {d.model && (
+            <button type="button" className="link" onClick={() => void learn("model")}>
+              {t("learn.model", { m: d.model })}
+            </button>
+          )}
+        </p>
+      )}
       <label className="field field-wide">
         <span className="field-label">{t("detail.notes")}</span>
         <textarea rows={2} value={meta.notes ?? ""} placeholder={t("detail.notes.placeholder")} onChange={(e) => setMeta({ ...meta, notes: e.target.value })} />
@@ -119,6 +140,19 @@ export function Overview({ d }: { d: Device }) {
             </ul>
           </details>
         )}
+        <p className="fp-row">
+          <button
+            type="button"
+            className="link"
+            title={t("fp.hint")}
+            onClick={async () => {
+              const text = await run(api.fingerprint(d.key));
+              if (text) await copyText(text, t("fp.copied"));
+            }}
+          >
+            {t("fp.copy")}
+          </button>
+        </p>
       </Section>
 
       <Section title={t("detail.network")}>

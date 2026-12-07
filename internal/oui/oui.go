@@ -64,6 +64,23 @@ func Count() int {
 	return len(ma24) + len(ma28) + len(ma36)
 }
 
+// Registrants retourne les raisons sociales distinctes du registre et le
+// nombre de préfixes de chacune (contrôle de la base de connaissances).
+func Registrants() map[string]int {
+	once.Do(load)
+	out := make(map[string]int, 32000)
+	for _, n := range ma24 {
+		out[n]++
+	}
+	for _, n := range ma28 {
+		out[n]++
+	}
+	for _, n := range ma36 {
+		out[n]++
+	}
+	return out
+}
+
 // Normalize met une adresse MAC au format AA:BB:CC:DD:EE:FF. Retourne "" si
 // elle est invalide ou nulle.
 func Normalize(mac string) string {

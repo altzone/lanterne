@@ -1,0 +1,9 @@
+{
+  "source": "Lanterne (MIT)",
+  "rules": [
+    {"id": "meross", "type": "iot", "score": 85, "vendor": "Meross", "note": "Meross", "host": "meross*"},
+    {"id": "shelly", "type": "iot", "score": 85, "vendor": "Shelly", "note": "Shelly", "host": "shelly*"},
+    {"id": "esp-idf", "type": "iot", "score": 80, "note": "module Espressif (nom d'usine)", "host": "espressif"},
+    {"id": "ameba", "type": "iot", "score": 62, "note": "module Wi-Fi Realtek (nom d'usine)", "host": "wlan0"}
+  ]
+}
