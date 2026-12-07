@@ -60,6 +60,8 @@ type App struct {
 	engine   *engine.Engine
 	monitor  *monitor
 	demo     atomic.Bool
+	// dataProblems : fichiers de données trouvés illisibles au lancement.
+	dataProblems []model.DataProblem
 
 	mu          sync.Mutex
 	pings       map[string]context.CancelFunc
@@ -73,8 +75,8 @@ func New(p Platform, dataDir string) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	openKnowledge(st.Dir())
-	a := &App{platform: p, store: st, pings: map[string]context.CancelFunc{}}
+	problems := append(st.Problems(), openKnowledge(st.Dir())...)
+	a := &App{platform: p, store: st, pings: map[string]context.CancelFunc{}, dataProblems: problems}
 	a.engine = engine.New(p, st)
 	a.monitor = newMonitor(a)
 	a.engine.OnFinish = a.monitor.onScanFinished
@@ -112,6 +114,7 @@ func (a *App) GetCapabilities() model.Capabilities {
 		ProtocolsCount: len(discovery.Protocols()),
 		Secrets:        secret.Available(), ShareSession: shares.SessionAvailable(),
 		SecretsUnreadable: a.store.UnreadableSecrets(),
+		DataProblems:      a.dataProblems,
 	}
 	c.Hostname, _ = os.Hostname()
 	settings := a.store.Settings()

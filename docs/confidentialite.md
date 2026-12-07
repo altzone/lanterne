@@ -22,7 +22,7 @@ Désinstaller Lanterne (version Microsoft Store) supprime ce dossier. Avec l'ex�
 
 ### Ce que vous choisissez de partager
 
-Les exports (CSV, JSON, HTML), le rapport de diagnostic et l'« empreinte anonymisée » d'un appareil sont des fichiers ou des textes que vous créez vous-même : ils ne quittent votre ordinateur que si vous les envoyez. Relisez-les avant de les partager : un export décrit votre réseau.
+Les exports (CSV, JSON, HTML), le rapport de diagnostic et l'« empreinte anonymisée » d'un appareil sont des fichiers ou des textes que vous créez vous-même : ils ne quittent votre ordinateur que si vous les envoyez. Les exports ne contiennent pas les identifiants que Lanterne utilise pour interroger les appareils (mot de passe, communauté SNMP, nom de compte). Relisez-les avant de les partager : un export décrit votre réseau.
 
 ### Contact
 
@@ -48,7 +48,7 @@ Uninstalling Lanterne (Microsoft Store version) deletes this folder. With the st
 
 ### What you choose to share
 
-Exports (CSV, JSON, HTML), the diagnostic report and a device's "anonymised fingerprint" are files or texts that you create yourself: they leave your computer only if you send them. Read them before sharing: an export describes your network.
+Exports (CSV, JSON, HTML), the diagnostic report and a device's "anonymised fingerprint" are files or texts that you create yourself: they leave your computer only if you send them. Exports do not contain the credentials Lanterne uses to query devices (password, SNMP community string, account name). Read them before sharing: an export describes your network.
 
 ### Contact
 

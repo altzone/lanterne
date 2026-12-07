@@ -1,7 +1,12 @@
 // Fonctions utilitaires partagées par les vues.
-import type { Device, Network, Port, PortMapping, Share, ShareScan, TLSReport } from "../types";
+import type { DataProblem, Device, Network, Port, PortMapping, Share, ShareScan, TLSReport } from "../types";
 import { toast } from "../store";
 import { t } from "../i18n";
+
+/** Ce qu'il est advenu d'un fichier de données trouvé illisible au lancement. */
+export function dataProblemText(p: DataProblem): string {
+  return t(p.restored ? "set.data.problem.restored" : "set.data.problem.lost", { file: p.file });
+}
 
 /** Cible à proposer quand on choisit une interface. */
 export function scanTarget(n: Network): string {

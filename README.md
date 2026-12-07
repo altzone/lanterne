@@ -20,10 +20,10 @@ Un seul exécutable d'environ 15 Mo, sans installation, interface en français e
 | **Protocoles d'annonce** | mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik (MNDP), Ubiquiti, Hikvision (SADP), Dahua, TP-Link Kasa, DHCP, et LLDP / CDP en écoute directe quand Npcap est installé. Un journal montre chaque annonce reçue. |
 | **Passerelle** | Si le routeur parle UPnP IGD ou NAT-PMP : adresse IP publique, état et type de connexion, débits, **redirections de ports actives**, pare-feu IPv6, et toutes les valeurs que chaque service accepte de donner. Signale quand le routeur laisse n'importe quel appareil ouvrir un port vers Internet. |
 | **Partages** | Partages Windows et Samba (SMB), volumes Mac (AFP), disques Time Machine annoncés. Indique ceux qui se lisent **sans mot de passe**. |
-| **Historique** | Chaque scan est conservé ; deux scans se comparent (apparus, disparus, modifiés). |
-| **Surveillance** | Rescan périodique avec notification Windows quand un appareil apparaît, disparaît ou change. |
+| **Historique** | Chaque scan est conservé ; deux scans se comparent (apparus, disparus, modifiés). Les passages de la surveillance ont leur propre limite et ne chassent pas les scans lancés à la main. |
+| **Surveillance** | Rescan périodique avec notification Windows quand un appareil apparaît, disparaît ou change. Elle se met en pause quand le PC quitte le réseau surveillé. |
 | **Actions rapides** | Interface web, Bureau à distance, SSH, partages, ping continu, traceroute, Wake-on-LAN. |
-| **Export** | CSV (tableur), JSON complet, rapport HTML imprimable. |
+| **Export** | CSV (tableur), JSON complet, rapport HTML imprimable. Aucun n'emporte la communauté SNMP ni le nom du compte utilisés pour interroger les appareils. |
 | **Nmap (facultatif)** | S'il est installé, le profil approfondi l'utilise pour l'empreinte du système. Lanterne fonctionne entièrement sans lui. |
 
 ## Aperçu
@@ -65,6 +65,27 @@ Lanterne-amd64.exe --diag
 Le rapport ne contient ni nom de poste, ni nom de compte, ni adresse IP publique ; les adresses MAC y sont réduites à leur préfixe constructeur.
 
 Si Lanterne se ferme tout seul, la cause est écrite dans un journal (`crash.log`, dans le dossier de données). Au lancement suivant, un bandeau propose de copier ce rapport ; il reste disponible dans Réglages → Diagnostic.
+
+## Comment un appareil est reconnu d'un scan à l'autre
+
+Un appareil est suivi par l'adresse MAC de sa carte réseau, à défaut par son adresse IP.
+
+- **Il change d'adresse IP** (nouveau bail DHCP) : c'est le même appareil, signalé « modifié ». Ses nom, notes et type corrigé le suivent.
+- **Une adresse IP est reprise par un autre appareil** : la fiche repart de zéro, rien n'est hérité du précédent, et l'arrivant est signalé « nouveau ».
+- **Plusieurs adresses répondent avec la même MAC** (appareils derrière un répéteur Wi-Fi, machine virtuelle en pont sur une carte Wi-Fi, alias) : chaque adresse a sa propre fiche et ses propres annotations.
+- **Adresse MAC aléatoire** : un téléphone qui change de MAC est, pour Lanterne comme pour le routeur, un nouvel appareil.
+
+### Surveillance
+
+La surveillance note le réseau où vous la lancez (sa plage d'adresses et la carte de son routeur). Elle saute ses passages, sans rien signaler, quand le PC n'est plus sur ce réseau ou se trouve sur un autre réseau qui utilise les mêmes adresses ; la raison est affichée dans l'écran Surveillance. Si tous les appareils cessent de répondre d'un coup, c'est la connexion du PC qui est mise en cause, pas chaque appareil. Après un changement de routeur, arrêtez puis relancez la surveillance.
+
+## Vos données
+
+Tout est dans le dossier de données (Réglages → Données en affiche l'emplacement) : `settings.json` (réglages), `devices.json` (appareils connus, noms et notes), `connaissances.json` (règles apprises), `scans/` (historique).
+
+- Chaque fichier est remplacé d'un bloc, après avoir été écrit entièrement à côté : une coupure de courant ne laisse pas un fichier à moitié écrit. La version précédente est gardée sous le même nom suivi de `.bak`.
+- Un fichier illisible au lancement n'est jamais écrasé : il est mis de côté (`.corrompu`), la version précédente est reprise si elle existe, et Lanterne le dit au lancement et dans Réglages → Données.
+- Pour repartir de zéro, fermez Lanterne et supprimez le fichier voulu, ou tout le dossier.
 
 ## Ce que Lanterne envoie sur le réseau
 
@@ -143,6 +164,7 @@ internal/
   kb/                   base de connaissances : constructeurs, règles, bannières
   nmap/                 pilotage facultatif de Nmap
   store/                réglages, appareils connus, historique
+  safefile/             écriture sûre des fichiers de données
   export/               CSV, JSON, rapport HTML
   secret/               chiffrement des mots de passe (DPAPI)
   diag/                 diagnostic du poste

@@ -94,13 +94,35 @@ func Render(format string, devices []model.Device, state model.ScanState, lang s
 			GeneratedAt time.Time       `json:"generatedAt"`
 			Scan        model.ScanState `json:"scan"`
 			Devices     []model.Device  `json:"devices"`
-		}{time.Now(), state, devices}, "", "  ")
+		}{time.Now(), state, redact(devices)}, "", "  ")
 		return b, "json", err
 	case "html":
 		b, err := renderHTML(devices, state, l)
 		return b, "html", err
 	}
 	return nil, "", fmt.Errorf("format inconnu : %s", format)
+}
+
+// redact retire des fiches ce qui sert à s'identifier auprès des appareils :
+// un export est fait pour être transmis, il ne doit emporter ni la communauté
+// SNMP qui a répondu, ni le nom d'un compte. Les fiches reçues ne sont pas
+// modifiées.
+func redact(devices []model.Device) []model.Device {
+	out := make([]model.Device, len(devices))
+	for i, d := range devices {
+		if d.SNMP != nil && (d.SNMP.Community != "" || d.SNMP.V3User != "") {
+			info := *d.SNMP
+			info.Community, info.V3User = "", ""
+			d.SNMP = &info
+		}
+		if d.Shares != nil && d.Shares.User != "" {
+			scan := *d.Shares
+			scan.User = ""
+			d.Shares = &scan
+		}
+		out[i] = d
+	}
+	return out
 }
 
 func portList(d *model.Device) string {

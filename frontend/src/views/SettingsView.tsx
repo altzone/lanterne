@@ -5,7 +5,7 @@ import { api } from "../api";
 import { setState, useStore } from "../store";
 import { t } from "../i18n";
 import type { SNMPv3Cred, Settings } from "../types";
-import { run } from "../lib/util";
+import { dataProblemText, run } from "../lib/util";
 import { applySettings } from "../App";
 import { Button, Field, Segmented, Toggle } from "../components/ui";
 import { Diagnostics } from "../components/Diagnostics";
@@ -365,6 +365,11 @@ export function SettingsView() {
               <span className="mono dim selectable">{caps.configDir}</span>
             </div>
           )}
+          {(caps?.dataProblems ?? []).map((p) => (
+            <p className="note-line" key={p.file}>
+              <TriangleAlert size={14} /> {dataProblemText(p)}
+            </p>
+          ))}
           <div>
             <Button
               onClick={async () => {

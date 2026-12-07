@@ -83,3 +83,31 @@ func TestHTMLEscapesNetworkValues(t *testing.T) {
 		t.Error("une valeur lue sur le réseau est injectée telle quelle dans le rapport")
 	}
 }
+
+// Un export se transmet : il n'emporte ni la communauté SNMP qui a répondu,
+// ni le nom du compte utilisé pour les partages, dans aucun format.
+func TestExportCarriesNoCredentials(t *testing.T) {
+	devices := []model.Device{{
+		Key: "192.168.1.2", IP: "192.168.1.2", Name: "commutateur", Online: true,
+		SNMP:   &model.SNMPInfo{Version: "2c", Community: "communaute-privee", V3User: "admin-snmp", SysName: "sw-bureau"},
+		Shares: &model.ShareScan{Auth: model.ShareAuthAccount, User: `BUREAU\\compte-partages`, Shares: []model.Share{{Protocol: "smb", Name: "Documents"}}},
+	}}
+	for _, format := range []string{"json", "csv", "html"} {
+		out, _, err := Render(format, devices, model.ScanState{}, "fr")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, secret := range []string{"communaute-privee", "admin-snmp", "compte-partages"} {
+			if strings.Contains(string(out), secret) {
+				t.Errorf("%s : l'export contient %q", format, secret)
+			}
+		}
+		if format == "json" && (!strings.Contains(string(out), "sw-bureau") || !strings.Contains(string(out), "Documents")) {
+			t.Errorf("json : le reste de la fiche a disparu")
+		}
+	}
+	// Les fiches de l'application ne sont pas touchées.
+	if devices[0].SNMP.Community != "communaute-privee" || devices[0].Shares.User == "" {
+		t.Error("l'export a modifié les fiches d'origine")
+	}
+}

@@ -259,4 +259,16 @@ type Capabilities struct {
 	// conservés tels quels en attendant une nouvelle saisie.
 	SecretsUnreadable bool `json:"secretsUnreadable,omitempty"`
 	ShareSession      bool `json:"shareSession"` // la session Windows peut servir à lister les partages
+	// Fichiers de données trouvés illisibles au lancement.
+	DataProblems []DataProblem `json:"dataProblems,omitempty"`
+}
+
+// DataProblem signale un fichier de données illisible au lancement. Il n'a
+// pas été écrasé : il est gardé à côté, sous le même nom suivi de
+// « .corrompu ».
+type DataProblem struct {
+	File string `json:"file"` // "settings.json", "devices.json"...
+	// Restored : la version précédente a été reprise (ou l'historique
+	// reconstitué) ; sinon ce fichier repart de zéro.
+	Restored bool `json:"restored"`
 }

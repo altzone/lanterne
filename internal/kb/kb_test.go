@@ -1,12 +1,14 @@
 package kb
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/altzone/lanterne/internal/model"
 	"github.com/altzone/lanterne/internal/oui"
+	"github.com/altzone/lanterne/internal/safefile"
 )
 
 // Chaque clé de vendors.tsv doit correspondre à au moins une raison sociale
@@ -231,8 +233,8 @@ func TestRecog(t *testing.T) {
 
 func TestLocalRules(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "connaissances.json")
-	if err := OpenLocal(path); err != nil {
-		t.Fatal(err)
+	if out := OpenLocal(path); out != safefile.Missing {
+		t.Fatalf("fichier absent : %v", out)
 	}
 	t.Cleanup(func() { _ = OpenLocal("") })
 
@@ -266,11 +268,31 @@ func TestLocalRules(t *testing.T) {
 		t.Errorf("règle de modèle non appliquée : %+v", hints)
 	}
 	// Les règles survivent à un redémarrage.
-	if err := OpenLocal(path); err != nil {
-		t.Fatal(err)
+	if out := OpenLocal(path); out != safefile.Loaded {
+		t.Fatalf("relecture : %v", out)
 	}
 	if n := len(LocalRules()); n != 2 {
 		t.Fatalf("%d règles relues, attendu 2", n)
+	}
+	// Un fichier abîmé n'efface pas les règles : la version précédente est
+	// reprise, et l'abîmé est gardé à côté au lieu d'être écrasé.
+	if err := os.WriteFile(path, []byte("{\"version\": 1, \"rules\": ["), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := OpenLocal(path); out != safefile.Restored {
+		t.Fatalf("fichier abîmé : %v", out)
+	}
+	if n := len(LocalRules()); n != 1 {
+		t.Fatalf("%d règle(s) reprise(s) de la version précédente, attendu 1", n)
+	}
+	if _, err := os.Stat(path + safefile.CorruptSuffix); err != nil {
+		t.Errorf("le fichier abîmé n'a pas été gardé : %v", err)
+	}
+	if _, err := Learn(ScopeModel, "Widget 3000", "Widget 3000", model.TypeCamera); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(LocalRules()); n != 2 {
+		t.Fatalf("%d règles après réapprentissage, attendu 2", n)
 	}
 	if err := Forget(r.ID); err != nil {
 		t.Fatal(err)

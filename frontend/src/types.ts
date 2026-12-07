@@ -583,6 +583,13 @@ export interface MonitorState {
   lastError?: string;
 }
 
+/** Fichier de données illisible au lancement : gardé à côté, suffixé « .corrompu ». */
+export interface DataProblem {
+  file: string;
+  /** La version précédente a été reprise ; sinon ce fichier repart de zéro. */
+  restored: boolean;
+}
+
 export interface Capabilities {
   os: string;
   arch: string;
@@ -595,6 +602,8 @@ export interface Capabilities {
   configDir?: string;
   /** Des mots de passe enregistrés n'ont pas pu être relus par Windows. */
   secretsUnreadable?: boolean;
+  /** Fichiers de données trouvés illisibles au lancement. */
+  dataProblems?: DataProblem[];
   demo?: boolean;
   hostname?: string;
   protocolsCount?: number;

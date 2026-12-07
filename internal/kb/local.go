@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/altzone/lanterne/internal/model"
+	"github.com/altzone/lanterne/internal/safefile"
 )
 
 // Portée d'une règle apprise.
@@ -48,28 +49,29 @@ var (
 )
 
 // OpenLocal charge les règles apprises depuis path (fichier absent : aucune
-// règle). À appeler une fois au lancement.
-func OpenLocal(path string) error {
+// règle). À appeler une fois au lancement. Un fichier illisible est mis de
+// côté et la version précédente reprise : le résultat dit ce qu'il en est.
+func OpenLocal(path string) safefile.Outcome {
 	localMu.Lock()
 	defer localMu.Unlock()
 	localPath, localRules = path, nil
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+	if path == "" {
+		return safefile.Missing
+	}
+	return safefile.Read(path, func(data []byte) error {
+		var f localFile
+		if err := json.Unmarshal(data, &f); err != nil {
+			return err
 		}
-		return err
-	}
-	var f localFile
-	if err := json.Unmarshal(data, &f); err != nil {
-		return err
-	}
-	for _, r := range f.Rules {
-		if validLocal(r) {
-			localRules = append(localRules, r)
+		var rules []LocalRule
+		for _, r := range f.Rules {
+			if validLocal(r) {
+				rules = append(rules, r)
+			}
 		}
-	}
-	return nil
+		localRules = rules
+		return nil
+	})
 }
 
 func validLocal(r LocalRule) bool {
@@ -148,11 +150,7 @@ func saveLocal() error {
 	if err := os.MkdirAll(filepath.Dir(localPath), 0o755); err != nil {
 		return err
 	}
-	tmp := localPath + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, localPath)
+	return safefile.Write(localPath, data, 0o644)
 }
 
 func matchLocal(d *model.Device, deviceModel string, out []Hint) []Hint {

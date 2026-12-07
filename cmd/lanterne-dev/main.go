@@ -11,6 +11,8 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"mime"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -134,6 +136,64 @@ func invoke(target any, method string, args []json.RawMessage) (any, error) {
 	return result, nil
 }
 
+// guard n'accepte que les requêtes faites à ce serveur depuis sa propre
+// page. Le pont donne accès à toute l'application (scans, réglages, lancement
+// de programmes) : sans cela, n'importe quelle page ouverte dans le même
+// navigateur pourrait l'appeler, directement ou par un nom de domaine qu'elle
+// fait pointer sur 127.0.0.1.
+func guard(addr string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if why := refuse(addr, r); why != "" {
+			http.Error(w, why, http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// refuse dit pourquoi une requête est rejetée ("" : acceptée).
+func refuse(addr string, r *http.Request) string {
+	if !knownHost(addr, r.Host) {
+		return "hôte inattendu"
+	}
+	// Un navigateur annonce l'origine de la page qui appelle ; un outil en
+	// ligne de commande n'en donne pas.
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+		return "origine inattendue"
+	}
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		return "origine inattendue"
+	}
+	// Un envoi en JSON ne peut pas partir d'un simple formulaire.
+	if r.Method == http.MethodPost {
+		ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if ct != "application/json" {
+			return "JSON attendu"
+		}
+	}
+	return ""
+}
+
+// knownHost : l'en-tête Host désigne bien ce serveur, par l'adresse d'écoute
+// ou par un nom de la machine locale, et non par un nom de domaine étranger.
+func knownHost(addr, host string) bool {
+	if host == addr {
+		return true
+	}
+	name, port, err := net.SplitHostPort(host)
+	if err != nil {
+		return false
+	}
+	if _, want, err := net.SplitHostPort(addr); err != nil || port != want {
+		return false
+	}
+	if name == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(name)
+	return ip != nil && ip.IsLoopback()
+}
+
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8765", "adresse d'écoute")
 	dist := flag.String("dist", "frontend/dist", "dossier de l'interface compilée")
@@ -185,7 +245,7 @@ func main() {
 	mux.Handle("/", http.FileServer(http.Dir(*dist)))
 
 	log.Printf("Lanterne (développement) sur http://%s", *addr)
-	if err := http.ListenAndServe(*addr, mux); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := http.ListenAndServe(*addr, guard(*addr, mux)); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }

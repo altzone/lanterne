@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/altzone/lanterne/internal/model"
+	"github.com/altzone/lanterne/internal/safefile"
 	"github.com/altzone/lanterne/internal/secret"
 )
 
@@ -178,6 +179,132 @@ func TestOpenSurvivesCorruptFiles(t *testing.T) {
 	}
 	if !reflect.DeepEqual(s.Settings(), normalize(model.DefaultSettings())) {
 		t.Error("réglages par défaut attendus après un fichier illisible")
+	}
+	// Les fichiers illisibles sont signalés et gardés à côté : la première
+	// écriture ne les écrase pas.
+	want := []model.DataProblem{{File: "settings.json"}, {File: "devices.json"}}
+	if got := s.Problems(); !reflect.DeepEqual(got, want) {
+		t.Errorf("problèmes signalés : %+v", got)
+	}
+	if _, err := s.SaveSettings(s.Settings()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"settings.json", "devices.json"} {
+		kept, err := os.ReadFile(filepath.Join(dir, name+safefile.CorruptSuffix))
+		if err != nil || string(kept) != "{pas du json" {
+			t.Errorf("%s : l'original n'a pas été gardé (%v, %q)", name, err, kept)
+		}
+	}
+}
+
+// Un fichier tronqué par une coupure de courant : la version précédente est
+// reprise, rien de ce que l'utilisateur avait saisi avant n'est perdu.
+func TestOpenRestoresPreviousVersion(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Problems()) != 0 {
+		t.Fatalf("premier lancement : %+v", s.Problems())
+	}
+	if err := s.SetMeta("mac:AA", model.DeviceMeta{CustomName: "Imprimante"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetMeta("mac:BB", model.DeviceMeta{CustomName: "Routeur"}); err != nil {
+		t.Fatal(err)
+	}
+	settings := s.Settings()
+	settings.Language = "en"
+	if _, err := s.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	settings.Theme = "dark"
+	if _, err := s.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"settings.json", "devices.json"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil { // fichier vidé
+			t.Fatal(err)
+		}
+	}
+
+	s, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []model.DataProblem{{File: "settings.json", Restored: true}, {File: "devices.json", Restored: true}}
+	if got := s.Problems(); !reflect.DeepEqual(got, want) {
+		t.Errorf("problèmes signalés : %+v", got)
+	}
+	if got := s.Settings().Language; got != "en" {
+		t.Errorf("langue %q : les réglages précédents n'ont pas été repris", got)
+	}
+	if m := s.Meta("mac:AA"); m == nil || m.CustomName != "Imprimante" {
+		t.Errorf("nom donné à l'appareil perdu : %+v", m)
+	}
+}
+
+// La liste des scans se reconstitue à partir des scans enregistrés.
+func TestIndexIsRebuiltFromScans(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := []model.Device{{Key: "192.168.1.10", IP: "192.168.1.10"}}
+	base := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	for i, id := range []string{"ancien", "milieu", "recent"} {
+		sum := model.ScanSummary{ID: id, StartedAt: base.Add(time.Duration(i) * time.Hour), Devices: 1}
+		if err := s.SaveSnapshot(model.Snapshot{Summary: sum, Devices: one}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index := filepath.Join(dir, "scans", "index.json")
+	ids := func(s *Store) string {
+		var out []string
+		for _, sc := range s.Scans() {
+			out = append(out, sc.ID)
+		}
+		return strings.Join(out, " ")
+	}
+
+	// Liste supprimée : reconstituée sans rien signaler.
+	for _, f := range []string{index, index + safefile.BackupSuffix} {
+		if err := os.Remove(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Un fichier de scan abîmé est ignoré.
+	if err := os.WriteFile(filepath.Join(dir, "scans", "abime.json.gz"), []byte("pas du gzip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(s); got != "recent milieu ancien" {
+		t.Errorf("liste reconstituée : %q", got)
+	}
+	if len(s.Problems()) != 0 {
+		t.Errorf("liste supprimée : %+v", s.Problems())
+	}
+
+	// Liste illisible, sans version précédente : reconstituée et signalée.
+	_ = os.Remove(index + safefile.BackupSuffix)
+	if err := os.WriteFile(index, []byte("["), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(s); got != "recent milieu ancien" {
+		t.Errorf("liste reconstituée : %q", got)
+	}
+	want := []model.DataProblem{{File: "scans/index.json", Restored: true}}
+	if got := s.Problems(); !reflect.DeepEqual(got, want) {
+		t.Errorf("problèmes signalés : %+v", got)
 	}
 }
 

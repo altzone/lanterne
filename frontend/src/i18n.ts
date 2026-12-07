@@ -480,6 +480,15 @@ const dict: Record<string, Entry> = {
   "set.snmp.storage": ["Les mots de passe SNMPv3 sont chiffrés par Windows (DPAPI) ; les communautés sont enregistrées en clair dans votre dossier utilisateur.", "SNMPv3 passwords are encrypted by Windows (DPAPI); communities are stored in plain text in your user folder."],
   "set.secrets.unsaved": ["Windows ne peut pas chiffrer les mots de passe dans cette session : ils ne sont pas enregistrés et devront être saisis de nouveau au prochain lancement.", "Windows cannot encrypt passwords in this session: they are not saved and will have to be entered again next time."],
   "set.secrets.unreadable": ["Un mot de passe enregistré n'a pas pu être relu par Windows. Il est conservé tel quel ; saisissez-le de nouveau pour le remplacer.", "A saved password could not be read back by Windows. It is kept as it is; enter it again to replace it."],
+  "set.data.problem.title": ["Fichier de données illisible", "Unreadable data file"],
+  "set.data.problem.restored": [
+    "« {file} » était illisible : sa version précédente a été reprise. L'original est gardé dans le dossier de données, sous « {file}.corrompu ».",
+    "“{file}” was unreadable: its previous version was restored. The original is kept in the data folder as “{file}.corrompu”.",
+  ],
+  "set.data.problem.lost": [
+    "« {file} » était illisible et repart de zéro. L'original est gardé dans le dossier de données, sous « {file}.corrompu ».",
+    "“{file}” was unreadable and starts again from scratch. The original is kept in the data folder as “{file}.corrompu”.",
+  ],
   "set.snmp.storage.plain": ["Les identifiants sont enregistrés en clair dans votre dossier utilisateur.", "Credentials are stored in plain text in your user folder."],
   "set.tls": ["SSL / TLS", "SSL / TLS"],
   "set.tls.enabled": ["Auditer les services SSL/TLS trouvés", "Audit the SSL/TLS services found"],

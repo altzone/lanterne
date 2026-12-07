@@ -18,7 +18,7 @@ import { HistoryView } from "./views/HistoryView";
 import { MonitorView } from "./views/MonitorView";
 import { SettingsView } from "./views/SettingsView";
 import { Logo } from "./components/Icons";
-import { scanTarget } from "./lib/util";
+import { dataProblemText, scanTarget } from "./lib/util";
 import { CrashNotice } from "./components/CrashNotice";
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -87,6 +87,9 @@ async function boot() {
       profile: settings.profile || "standard",
     },
   });
+  // Un fichier de données illisible au lancement : le dire tout de suite,
+  // le détail reste dans Réglages → Données.
+  for (const p of caps?.dataProblems ?? []) toast("error", t("set.data.problem.title"), dataProblemText(p));
 }
 
 function onScanState(next: ScanState) {

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/altzone/lanterne/internal/model"
+	"github.com/altzone/lanterne/internal/safefile"
 	"github.com/altzone/lanterne/internal/secret"
 )
 
@@ -43,6 +45,9 @@ type Store struct {
 	// chargement : leur forme chiffrée, par compte. Ils sont réécrits tels
 	// quels tant que l'utilisateur ne les a pas remplacés.
 	kept map[string]string
+
+	// problems : fichiers trouvés illisibles à l'ouverture.
+	problems []model.DataProblem
 }
 
 // ErrSecretsNotSaved : les réglages sont enregistrés, mais pas les mots de
@@ -67,20 +72,87 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{dir: dir, settings: model.DefaultSettings(), known: map[string]*Known{}, kept: map[string]string{}}
-	// Les fichiers absents ou illisibles laissent les valeurs par défaut :
-	// un fichier corrompu ne doit jamais empêcher l'application de démarrer.
-	_ = readJSON(filepath.Join(dir, "settings.json"), &s.settings)
+	// Un fichier illisible n'empêche jamais l'application de démarrer, et
+	// n'est jamais écrasé : il est mis de côté, la version précédente est
+	// reprise si elle existe, et le problème est signalé (Problems).
+	s.load("settings.json", func(data []byte) error {
+		st := model.DefaultSettings()
+		if err := json.Unmarshal(data, &st); err != nil {
+			return err
+		}
+		s.settings = st
+		return nil
+	})
 	s.settings = normalize(s.openSecrets(s.settings))
-	var list []*Known
-	if readJSON(filepath.Join(dir, "devices.json"), &list) == nil {
+	s.load("devices.json", func(data []byte) error {
+		var list []*Known
+		if err := json.Unmarshal(data, &list); err != nil {
+			return err
+		}
 		for _, k := range list {
 			if k != nil && k.ID != "" {
 				s.known[k.ID] = k
 			}
 		}
+		return nil
+	})
+	index := filepath.Join("scans", "index.json")
+	out := safefile.Read(filepath.Join(dir, index), func(data []byte) error {
+		var scans []model.ScanSummary
+		if err := json.Unmarshal(data, &scans); err != nil {
+			return err
+		}
+		s.scans = scans
+		return nil
+	})
+	switch out {
+	case safefile.Restored:
+		s.problems = append(s.problems, model.DataProblem{File: "scans/index.json", Restored: true})
+	case safefile.Lost, safefile.Missing:
+		// La liste des scans se reconstitue à partir des scans eux-mêmes.
+		s.scans = s.rebuildIndex()
+		if out == safefile.Lost {
+			s.problems = append(s.problems, model.DataProblem{File: "scans/index.json", Restored: len(s.scans) > 0})
+		}
+		if len(s.scans) > 0 {
+			_ = writeJSON(filepath.Join(dir, index), s.scans)
+		}
 	}
-	_ = readJSON(filepath.Join(dir, "scans", "index.json"), &s.scans)
 	return s, nil
+}
+
+// load lit un fichier du dossier de données et note s'il était illisible.
+func (s *Store) load(name string, decode func(data []byte) error) {
+	switch safefile.Read(filepath.Join(s.dir, name), decode) {
+	case safefile.Restored:
+		s.problems = append(s.problems, model.DataProblem{File: name, Restored: true})
+	case safefile.Lost:
+		s.problems = append(s.problems, model.DataProblem{File: name})
+	}
+}
+
+// Problems liste les fichiers trouvés illisibles à l'ouverture.
+func (s *Store) Problems() []model.DataProblem {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]model.DataProblem(nil), s.problems...)
+}
+
+// rebuildIndex relit le résumé de chaque scan enregistré, du plus récent au
+// plus ancien. Les fichiers illisibles sont ignorés.
+func (s *Store) rebuildIndex() []model.ScanSummary {
+	files, _ := filepath.Glob(filepath.Join(s.dir, "scans", "*.json.gz"))
+	var scans []model.ScanSummary
+	for _, path := range files {
+		id := strings.TrimSuffix(filepath.Base(path), ".json.gz")
+		snap, err := s.LoadSnapshot(id)
+		if err != nil || snap.Summary.ID != id {
+			continue
+		}
+		scans = append(scans, snap.Summary)
+	}
+	sort.SliceStable(scans, func(i, j int) bool { return scans[i].StartedAt.After(scans[j].StartedAt) })
+	return scans
 }
 
 // Dir retourne le dossier de données.
@@ -469,21 +541,19 @@ func (s *Store) SaveSnapshot(snap model.Snapshot) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f, err := os.Create(s.scanPath(snap.Summary.ID))
+	path := s.scanPath(snap.Summary.ID)
+	err := safefile.WriteFunc(path, 0o600, func(w io.Writer) error {
+		zw := gzip.NewWriter(w)
+		err := json.NewEncoder(zw).Encode(snap)
+		if cerr := zw.Close(); err == nil {
+			err = cerr
+		}
+		return err
+	})
 	if err != nil {
 		return err
 	}
-	zw := gzip.NewWriter(f)
-	err = json.NewEncoder(zw).Encode(snap)
-	if cerr := zw.Close(); err == nil {
-		err = cerr
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return err
-	}
+	_ = os.Remove(path + safefile.BackupSuffix) // un scan ne se réécrit pas : pas de copie à garder
 	scans := []model.ScanSummary{snap.Summary}
 	for _, sc := range s.scans {
 		if sc.ID != snap.Summary.ID {
@@ -709,23 +779,12 @@ func diffSet(kind string, was, is []string) []string {
 
 // --- Fichiers ---
 
-func readJSON(path string, v any) error {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, v)
-}
-
-// writeJSON écrit de façon atomique (fichier temporaire puis renommage).
+// writeJSON remplace un fichier d'un bloc et garde la version précédente
+// (voir safefile.Write).
 func writeJSON(path string, v any) error {
 	b, err := json.MarshalIndent(v, "", " ")
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return safefile.Write(path, b, 0o600)
 }

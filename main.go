@@ -15,12 +15,14 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	wailswin "github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/altzone/lanterne/app"
@@ -79,11 +81,20 @@ func (d *desktop) SaveFile(defaultName string, data []byte) (string, error) {
 func (d *desktop) Launch(name string, args ...string) error {
 	var cmd *exec.Cmd
 	if name == "ssh" {
-		// Une session interactive a besoin de sa propre console.
-		cmd = exec.Command("cmd.exe", append([]string{"/c", "start", "Lanterne SSH", "ssh"}, args...)...)
+		ssh, err := sshPath()
+		if err != nil {
+			return err
+		}
+		// Une session interactive a besoin de sa propre console. « start »
+		// reçoit le chemin complet du client : sans lui, il lancerait le
+		// premier « ssh » venu, à commencer par celui du dossier courant.
+		cmd = exec.Command(systemProgram("cmd.exe"), append([]string{"/d", "/c", "start", "Lanterne SSH", ssh}, args...)...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	} else {
-		cmd = exec.Command(name, args...)
+		cmd = exec.Command(systemProgram(name), args...)
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		cmd.Dir = home
 	}
 	if err := cmd.Start(); err != nil {
 		return err
@@ -92,16 +103,68 @@ func (d *desktop) Launch(name string, args ...string) error {
 	return nil
 }
 
+// systemProgram rend le chemin complet d'un programme de Windows (cmd.exe,
+// explorer.exe, mstsc.exe...) : un programme du même nom posé ailleurs n'est
+// jamais lancé à sa place. Le nom est rendu tel quel s'il n'y est pas.
+func systemProgram(name string) string {
+	var dirs []string
+	if d, err := windows.GetSystemDirectory(); err == nil {
+		dirs = append(dirs, d)
+	}
+	if d, err := windows.GetWindowsDirectory(); err == nil {
+		dirs = append(dirs, d)
+	}
+	return findProgram(name, dirs)
+}
+
+func findProgram(name string, dirs []string) string {
+	if name != filepath.Base(name) {
+		return name
+	}
+	for _, d := range dirs {
+		p := filepath.Join(d, name)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return name
+}
+
+// sshPath rend le chemin complet du client SSH : celui de Windows, sinon
+// celui du PATH (jamais celui du dossier courant, que LookPath refuse).
+func sshPath() (string, error) {
+	if d, err := windows.GetSystemDirectory(); err == nil {
+		p := filepath.Join(d, "OpenSSH", "ssh.exe")
+		if _, err := os.Stat(p); err == nil {
+			return p, nil
+		}
+	}
+	if p, err := exec.LookPath("ssh.exe"); err == nil {
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs, nil
+		}
+	}
+	return "", errors.New("client SSH introuvable : installez le « Client OpenSSH » (Paramètres de Windows → Fonctionnalités facultatives)")
+}
+
 // Script constant : le titre et le texte passent par des variables
 // d'environnement et sont insérés comme nœuds de texte, jamais interprétés.
+// Une erreur est écrite en clair sur la sortie standard (« error=... ») : sur
+// la sortie d'erreur, PowerShell l'emballerait dans du XML illisible.
 const toastScript = `$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+try {
 [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
 $x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
 $t = $x.GetElementsByTagName('text')
 [void]$t.Item(0).AppendChild($x.CreateTextNode($env:LANTERNE_TITLE))
 [void]$t.Item(1).AppendChild($x.CreateTextNode($env:LANTERNE_BODY))
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:LANTERNE_APPID).Show([Windows.UI.Notifications.ToastNotification]::new($x))`
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:LANTERNE_APPID).Show([Windows.UI.Notifications.ToastNotification]::new($x))
+} catch {
+[Console]::Out.WriteLine('error=' + $_.Exception.Message)
+exit 1
+}`
 
 func toastCommand(ctx context.Context, title, body string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
@@ -126,18 +189,64 @@ func (d *desktop) Notify(title, body string) {
 func (d *desktop) TestNotify(title, body string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
-	out, err := toastCommand(ctx, title, body).CombinedOutput()
+	out, err := toastCommand(ctx, title, body).Output()
 	if ctx.Err() != nil {
 		return errors.New("PowerShell n'a pas répondu en 12 s")
 	}
-	if err != nil {
-		msg := strings.Join(strings.Fields(string(out)), " ")
+	if err := toastVerdict(string(out), err); err != nil {
+		return err
+	}
+	// Windows accepte sans rien dire une notification qu'il n'affichera pas.
+	if why := notificationsOff(toastAppID()); why != "" {
+		return errors.New(why)
+	}
+	return nil
+}
+
+// toastVerdict lit ce que le script de notification a répondu.
+func toastVerdict(out string, runErr error) error {
+	for _, line := range strings.Split(out, "\n") {
+		if msg, ok := strings.CutPrefix(strings.TrimSpace(line), "error="); ok {
+			if len(msg) > 300 {
+				msg = msg[:300]
+			}
+			return errors.New(msg)
+		}
+	}
+	if runErr != nil {
+		msg := strings.Join(strings.Fields(out), " ")
 		if len(msg) > 300 {
 			msg = msg[:300]
 		}
-		return fmt.Errorf("%v : %s", err, msg)
+		return fmt.Errorf("%v %s", runErr, msg)
 	}
 	return nil
+}
+
+// notificationsOff dit pourquoi Windows n'affichera pas les notifications de
+// cette application ("" si rien ne s'y oppose) : elles sont coupées pour tout
+// le compte, ou pour Lanterne seulement (Paramètres → Système →
+// Notifications).
+func notificationsOff(id string) string {
+	const base = `Software\Microsoft\Windows\CurrentVersion\`
+	if disabled(base+"PushNotifications", "ToastEnabled") {
+		return "Windows a accepté la notification mais ne l'affichera pas : les notifications sont désactivées (Paramètres → Système → Notifications)"
+	}
+	if disabled(base+`Notifications\Settings\`+id, "Enabled") {
+		return "Windows a accepté la notification mais ne l'affichera pas : celles de Lanterne sont désactivées (Paramètres → Système → Notifications)"
+	}
+	return ""
+}
+
+// disabled : la valeur existe dans le registre de l'utilisateur et vaut 0.
+func disabled(key, value string) bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, key, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	v, _, err := k.GetIntegerValue(value)
+	return err == nil && v == 0
 }
 
 // registerAppID déclare l'application auprès de Windows pour que ses
@@ -236,9 +345,62 @@ func runDiag(args []string) int {
 	if len(args) == 0 || args[0] == "" {
 		// Le Bloc-notes peut être extérieur au paquet : on lui donne
 		// l'emplacement réel du fichier.
-		_ = exec.Command("notepad.exe", winpkg.RealPath(path)).Start()
+		_ = exec.Command(systemProgram("notepad.exe"), winpkg.RealPath(path)).Start()
 	}
 	return code
+}
+
+// closeWithin arrête proprement l'application sans retenir la fermeture : un
+// scan qui tarde à s'interrompre (une sonde en attente de son délai) ne laisse
+// pas un processus sans fenêtre derrière lui. Les fichiers sont écrits d'un
+// bloc, l'arrêt en cours d'écriture ne les abîme pas.
+func closeWithin(a *app.App, limit time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		defer crashlog.Recover("fermeture")
+		defer close(done)
+		app.Close(a)
+	}()
+	select {
+	case <-done:
+	case <-time.After(limit):
+	}
+}
+
+// startState ouvre la fenêtre agrandie quand l'écran principal ne peut pas la
+// contenir (portable 1366 × 768, ou 1920 × 1080 mis à l'échelle à 125 %) : à
+// sa taille prévue, elle déborderait sous la barre des tâches.
+func startState(width, height int) options.WindowStartState {
+	if w, h, ok := workArea(); ok && !fits(width, height, w, h) {
+		return options.Maximised
+	}
+	return options.Normal
+}
+
+func fits(width, height, areaW, areaH int) bool { return width <= areaW && height <= areaH }
+
+// workArea rend la taille utile de l'écran principal, barre des tâches
+// déduite, dans l'unité des dimensions données à Wails (pixels à 96 ppp).
+func workArea() (w, h int, ok bool) {
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	spi := user32.NewProc("SystemParametersInfoW")
+	if spi.Find() != nil {
+		return 0, 0, false
+	}
+	var rc struct{ Left, Top, Right, Bottom int32 }
+	const spiGetWorkArea = 0x0030
+	if r, _, _ := spi.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&rc)), 0); r == 0 {
+		return 0, 0, false
+	}
+	dpi := 96
+	if p := user32.NewProc("GetDpiForSystem"); p.Find() == nil {
+		if v, _, _ := p.Call(); v >= 96 && v <= 960 {
+			dpi = int(v)
+		}
+	}
+	w = int(rc.Right-rc.Left) * 96 / dpi
+	h = int(rc.Bottom-rc.Top) * 96 / dpi
+	return w, h, w > 0 && h > 0
 }
 
 func main() {
@@ -278,7 +440,8 @@ func main() {
 			platform.ctx = ctx
 			app.Resume(application)
 		},
-		OnShutdown: func(context.Context) { app.Close(application) },
+		WindowStartState: startState(1440, 900),
+		OnShutdown:       func(context.Context) { closeWithin(application, 3*time.Second) },
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "b1f0c7d2-lanterne-network-scanner",
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {

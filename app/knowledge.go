@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 
 	"github.com/altzone/lanterne/internal/classify"
-	"github.com/altzone/lanterne/internal/crashlog"
 	"github.com/altzone/lanterne/internal/kb"
 	"github.com/altzone/lanterne/internal/model"
+	"github.com/altzone/lanterne/internal/safefile"
 )
 
 // Knowledge décrit la base de connaissances : son contenu et les règles
@@ -18,11 +18,16 @@ type Knowledge struct {
 }
 
 // openKnowledge charge les règles apprises, rangées avec les autres données
-// de l'application.
-func openKnowledge(dataDir string) {
-	if err := kb.OpenLocal(filepath.Join(dataDir, "connaissances.json")); err != nil {
-		crashlog.Report("app.openKnowledge", "règles apprises illisibles : "+err.Error(), "")
+// de l'application, et signale un fichier illisible.
+func openKnowledge(dataDir string) []model.DataProblem {
+	const name = "connaissances.json"
+	switch kb.OpenLocal(filepath.Join(dataDir, name)) {
+	case safefile.Restored:
+		return []model.DataProblem{{File: name, Restored: true}}
+	case safefile.Lost:
+		return []model.DataProblem{{File: name}}
 	}
+	return nil
 }
 
 func knowledge() Knowledge {
