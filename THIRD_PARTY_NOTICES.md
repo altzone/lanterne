@@ -14,9 +14,10 @@ Lanterne is released under the MIT licence. It bundles or uses the following com
 | [miekg/dns](https://github.com/miekg/dns) | Messages DNS (mDNS, LLMNR, DNS inverse) | BSD 3-Clause |
 | [go-smb2](https://github.com/hirochachacha/go-smb2) | Client SMB 2 / 3 | BSD 2-Clause |
 | [geoffgarside/ber](https://github.com/geoffgarside/ber) | Décodage BER (dépendance de go-smb2) | BSD 3-Clause |
-| golang.org/x/net, x/sys, x/crypto, x/text | Bibliothèques Go | BSD 3-Clause |
+| golang.org/x/net, x/sys, x/crypto, x/text | Bibliothèques Go (dont le client SSH du terminal) | BSD 3-Clause |
 | [React](https://react.dev/) | Interface | MIT |
 | [Lucide](https://lucide.dev/) | Icônes | ISC |
+| [xterm.js](https://xtermjs.org/) | Écran du terminal intégré | MIT |
 
 Les autres modules listés dans `go.mod` et `frontend/package-lock.json` sont des dépendances de ces composants ; leurs licences (MIT, BSD, Apache 2.0, ISC) sont consultables dans leurs dépôts respectifs.
 

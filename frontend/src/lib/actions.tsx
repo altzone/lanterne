@@ -4,7 +4,7 @@ import { api } from "../api";
 import { setState } from "../store";
 import type { ToolId } from "../store";
 import { t } from "../i18n";
-import type { Device } from "../types";
+import type { Device, TermProtocol } from "../types";
 import type { MenuItem } from "../components/ui";
 import { copyText, displayName, hasPort, hasService, run, webTargets } from "./util";
 
@@ -33,8 +33,17 @@ export function openTrace(d: Device) {
   setState({ dialog: { kind: "trace", ip: d.ip, name: displayName(d) } });
 }
 
+export function canTelnet(d: Device) {
+  return hasPort(d, 23) || hasService(d, "telnet");
+}
+
+/** Ouvre le terminal intégré, prêt à se connecter à l'appareil. */
+export function openTerminalFor(d: Device, protocol: TermProtocol) {
+  setState({ view: "terminal", termActive: "", termDraft: { protocol, host: d.ip, name: displayName(d) } });
+}
+
 export function openSSH(d: Device) {
-  setState({ dialog: { kind: "ssh", ip: d.ip, name: displayName(d) } });
+  openTerminalFor(d, "ssh");
 }
 
 /** Ouvre la boîte à outils sur un appareil. */
@@ -65,6 +74,7 @@ export function deviceMenu(d: Device): MenuItem[] {
   }
   if (canRDP(d)) items.push({ label: t("action.rdp"), icon: <ScreenShare size={15} />, onSelect: () => run(api.openRDP(d.ip)) });
   if (canSSH(d)) items.push({ label: t("action.ssh"), icon: <Terminal size={15} />, onSelect: () => openSSH(d) });
+  if (canTelnet(d)) items.push({ label: t("action.telnet"), icon: <Terminal size={15} />, onSelect: () => openTerminalFor(d, "telnet") });
   if (canShare(d)) items.push({ label: t("action.share"), icon: <FolderOpen size={15} />, onSelect: () => run(api.openShare(d.ip)) });
   if (items.length) items.push({ separator: true });
   items.push({ label: t("action.ping"), icon: <Activity size={15} />, onSelect: () => openPing(d) });

@@ -32,6 +32,7 @@ import (
 	"github.com/altzone/lanterne/internal/secret"
 	"github.com/altzone/lanterne/internal/shares"
 	"github.com/altzone/lanterne/internal/store"
+	"github.com/altzone/lanterne/internal/term"
 	"github.com/altzone/lanterne/internal/tlsaudit"
 	"github.com/altzone/lanterne/internal/winpkg"
 )
@@ -59,6 +60,9 @@ type Platform interface {
 	Launch(name string, args ...string) error
 	// Notify affiche une notification système.
 	Notify(title, body string)
+	// PickFile laisse l'utilisateur choisir un fichier ; retourne "" s'il
+	// annule.
+	PickFile(title string) (string, error)
 }
 
 // App est l'objet lié à l'interface.
@@ -76,6 +80,8 @@ type App struct {
 	mu          sync.Mutex
 	pings       map[string]context.CancelFunc
 	tools       map[string]*toolRun // outils longs en cours, par identifiant
+	terms       map[string]*termRun // sessions de terminal ouvertes
+	termBook    *term.Book          // clés d'hôte approuvées, connexions récentes
 	diagRunning bool
 	lastDiag    string // dernier rapport de diagnostic, en texte
 }
@@ -87,7 +93,12 @@ func New(p Platform, dataDir string) (*App, error) {
 		return nil, err
 	}
 	problems := append(st.Problems(), openKnowledge(st.Dir())...)
-	a := &App{platform: p, store: st, pings: map[string]context.CancelFunc{}, tools: map[string]*toolRun{}, dataProblems: problems}
+	book, bookProblems := openTermBook(st.Dir())
+	problems = append(problems, bookProblems...)
+	a := &App{
+		platform: p, store: st, pings: map[string]context.CancelFunc{}, tools: map[string]*toolRun{},
+		terms: map[string]*termRun{}, termBook: book, dataProblems: problems,
+	}
 	a.engine = engine.New(p, st)
 	a.monitor = newMonitor(a)
 	a.engine.OnFinish = a.monitor.onScanFinished
@@ -97,6 +108,7 @@ func New(p Platform, dataDir string) (*App, error) {
 // Close arrête proprement les tâches de fond. (Fonction de paquet et non
 // méthode : elle n'a pas à être exposée à l'interface.)
 func Close(a *App) {
+	a.closeTerms()
 	a.monitor.stop()
 	a.engine.StopListen()
 	a.engine.Stop()
@@ -169,12 +181,14 @@ func (a *App) SaveSettings(s model.Settings) (model.Settings, error) {
 // ResetData efface tout ce que Lanterne a enregistré sur ce poste et remet
 // l'application dans l'état d'un premier lancement : réglages et mots de
 // passe des partages, appareils connus (noms, notes, types), historique des
-// scans, règles apprises, journaux d'erreurs. Tout ce qui tourne — scan,
+// scans, règles apprises, journaux d'erreurs, clés d'hôte et connexions
+// récentes du terminal. Tout ce qui tourne — scan, sessions de terminal,
 // surveillance, écoute, pings — est d'abord arrêté.
 //
 // Une erreur signale un fichier qui n'a pas pu être effacé ; tout le reste
 // l'a été, et l'application est déjà repartie de zéro.
 func (a *App) ResetData() error {
+	a.closeTerms()
 	a.monitor.reset()
 	a.engine.StopListen()
 	a.engine.Stop()
@@ -195,7 +209,7 @@ func (a *App) ResetData() error {
 	a.mu.Unlock()
 
 	var failed error
-	for _, err := range []error{a.store.Reset(), kb.ResetLocal(), crashlog.Reset()} {
+	for _, err := range []error{a.store.Reset(), kb.ResetLocal(), crashlog.Reset(), a.termBook.Reset()} {
 		if err != nil && failed == nil {
 			failed = err
 		}
@@ -433,21 +447,6 @@ func (a *App) OpenRDP(ip string) error {
 		return errors.New("adresse invalide")
 	}
 	return a.platform.Launch("mstsc.exe", "/v:"+ip)
-}
-
-// OpenSSH ouvre une session SSH dans un terminal.
-func (a *App) OpenSSH(ip, user string) error {
-	if net.ParseIP(ip) == nil {
-		return errors.New("adresse invalide")
-	}
-	target := ip
-	if user = strings.TrimSpace(user); user != "" {
-		if !validSSHUser(user) {
-			return errors.New("nom d'utilisateur invalide")
-		}
-		target = user + "@" + ip
-	}
-	return a.platform.Launch("ssh", target)
 }
 
 // validSSHUser n'admet que des lettres, des chiffres et « . _ - \ » : le nom

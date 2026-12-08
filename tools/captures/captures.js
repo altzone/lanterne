@@ -29,8 +29,8 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
     process.exit(2);
   }
   const L = lang === 'en'
-    ? { locale: 'en-US', topo: 'Topology', shares: 'Shares', tools: 'Tools', plan: 'Address plan' }
-    : { locale: 'fr-FR', topo: 'Topologie', shares: 'Partages', tools: 'Outils', plan: "Plan d'adressage" };
+    ? { locale: 'en-US', topo: 'Topology', shares: 'Shares', tools: 'Tools', plan: 'Address plan', terminal: 'Terminal' }
+    : { locale: 'fr-FR', topo: 'Topologie', shares: 'Partages', tools: 'Outils', plan: "Plan d'adressage", terminal: 'Terminal' };
   const browser = await chromium.launch();
   const errors = [];
 
@@ -78,6 +78,19 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
   await page.locator('.tool-item', { hasText: L.plan }).click();
   await page.waitForTimeout(600);
   await shot(page, 'outils');
+  // Terminal : session de démonstration, ouverte depuis le formulaire.
+  await nav(page, L.terminal).click();
+  await page.fill('.term-host-field input', '192.168.1.1');
+  await page.fill('.term-form input[placeholder="admin"]', 'admin');
+  await page.click('.term-submit .btn-primary');
+  await page.waitForSelector('.term-host .xterm');
+  await page.waitForTimeout(400);
+  for (const cmd of ['uname -a', 'ip a', 'df -h']) {
+    await page.keyboard.type(cmd + '\r', { delay: 12 });
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(500);
+  await shot(page, 'terminal');
 
   page = await open('light');
   await nav(page, L.shares).click();

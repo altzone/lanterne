@@ -809,3 +809,53 @@ export interface Knowledge {
   stats: { vendors: number; rules: number; recog: number; learned: number; sources: KnowledgeSource[] };
   learned: LearnedRule[];
 }
+
+// ---- Terminal ---------------------------------------------------------------
+
+export type TermProtocol = "ssh" | "telnet";
+
+/** Ce qu'il faut pour ouvrir une session ; les secrets ne quittent pas la mémoire. */
+export interface TermSpec {
+  protocol: TermProtocol;
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  keyPath: string;
+  keyPass: string;
+  legacy: boolean;
+  name: string;
+}
+
+export interface TermRequest extends TermSpec {
+  id: string;
+  cols: number;
+  rows: number;
+  english: boolean;
+}
+
+export interface HostKeyInfo {
+  host: string;
+  type: string;
+  fingerprint: string;
+  key: string;
+  changed: boolean;
+  known?: string[];
+}
+
+export interface TermResult {
+  status: "ok" | "hostkey" | "auth" | "legacy" | "passphrase";
+  hostKey?: HostKeyInfo;
+  demo?: boolean;
+}
+
+export interface TermRecent {
+  protocol: TermProtocol;
+  host: string;
+  port: number;
+  user?: string;
+  name?: string;
+  keyPath?: string;
+  legacy?: boolean;
+  last: string;
+}

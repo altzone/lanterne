@@ -5,8 +5,9 @@ The executables of each version are on the [releases](https://github.com/altzone
 
 ## 1.1.0
 
-**Français** — la boîte à outils.
+**Français** — la boîte à outils et le terminal.
 
+- **Terminal SSH et Telnet intégré.** Une nouvelle vue « Terminal » ouvre des sessions dans des onglets, sans quitter Lanterne : depuis le menu d'un appareil, ou vers n'importe quelle adresse. Mot de passe ou clé privée (OpenSSH, avec ou sans phrase secrète) ; à la première connexion, l'empreinte de la clé de l'hôte est montrée et doit être approuvée, puis vérifiée à chaque fois — une clé qui change arrête tout. Un mode « matériel ancien » admet les algorithmes que de vieux commutateurs demandent encore. Copier, coller, 10 000 lignes d'historique, enregistrement du texte de la session, reconnexion. Aucun mot de passe n'est enregistré. PuTTY, s'il est installé, reste à un clic.
 - **Nouvelle vue « Outils »** : neuf outils pour un appareil du scan ou n'importe quelle adresse, tous en lecture seule.
 - **Ping ICMP, ARP ou TCP.** Beaucoup d'appareils ignorent le ping classique alors qu'ils sont là. En mode Auto, Lanterne essaie l'écho ICMP, puis une question ARP (même réseau), puis une connexion TCP, garde ce qui répond et le dit. Chaque méthode peut aussi être choisie à la main ; la gigue s'ajoute aux statistiques.
 - **Services UDP, scan léger.** Vingt-cinq services (DNS, NTP, SNMP, NetBIOS, VPN IPsec et OpenVPN, SIP, IPMI, mDNS, SSDP, RIP, KNX, BACnet…) reçoivent chacun une vraie question de leur protocole ; seul ce qui répond est listé, en deux secondes. Les services trouvés s'ajoutent à la fiche de l'appareil.
@@ -15,8 +16,9 @@ The executables of each version are on the [releases](https://github.com/altzone
 - **DNS** (nom vers adresses, alias, MX, NS, TXT ; adresse vers nom ; serveur au choix), **réveil suivi** (Wake-on-LAN, puis attente de la réponse), **plan d'adressage** (adresses prises et plages libres), **calcul de sous-réseau**, **identification d'une adresse MAC**.
 - **Ping continu** : pendant la première minute, le graphique affichait de grands carrés qui débordaient de la fenêtre. Il est corrigé, et son échelle est maintenant indiquée (5 ms, 10 ms, 20 ms…).
 
-**English** — the toolbox.
+**English** — the toolbox and the terminal.
 
+- **Built-in SSH and Telnet terminal.** A new “Terminal” view opens sessions in tabs, without leaving Lanterne: from a device's menu, or to any address. Password or private key (OpenSSH, with or without a passphrase); on the first connection the host key fingerprint is shown and must be approved, then checked every time — a key that changes stops everything. An “old equipment” mode allows the algorithms old switches still require. Copy, paste, 10,000 lines of scrollback, saving the session text, reconnecting. No password is ever saved. PuTTY, if installed, stays one click away.
 - **New “Tools” view**: nine tools for a scanned device or any address, all read-only.
 - **ICMP, ARP or TCP ping.** Many devices ignore regular ping while being up. In Auto mode, Lanterne tries ICMP echo, then an ARP request (same network), then a TCP connection, keeps whatever answers and says which. Each method can also be picked by hand; jitter joins the statistics.
 - **UDP services, light scan.** Twenty-five services (DNS, NTP, SNMP, NetBIOS, IPsec and OpenVPN, SIP, IPMI, mDNS, SSDP, RIP, KNX, BACnet…) each get a genuine question in their own protocol; only what answers is listed, in two seconds. Services found are added to the device panel.

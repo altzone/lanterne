@@ -1,6 +1,6 @@
 // Pont vers le moteur Go : liaison Wails dans l'application, HTTP + SSE dans
 // un navigateur (serveur de développement).
-import type { AddressPlan, Capabilities, CrashReport, Device, DeviceMeta, DiagReport, DNSAnswer, FeedItem, Hop, Knowledge, MACLookup, MonitorSettings, MonitorState, Network, PingMode, PortCheck, ProtocolInfo, ScanDiff, ScanRequest, ScanState, ScanSummary, Settings, Subnet, TLSReport, ToolTarget, UDPScan, UDPService, WakeResult } from "./types";
+import type { AddressPlan, Capabilities, CrashReport, Device, DeviceMeta, DiagReport, DNSAnswer, FeedItem, Hop, Knowledge, MACLookup, MonitorSettings, MonitorState, Network, PingMode, PortCheck, ProtocolInfo, ScanDiff, ScanRequest, ScanState, ScanSummary, Settings, Subnet, TermRecent, TermRequest, TermResult, TLSReport, ToolTarget, UDPScan, UDPService, WakeResult } from "./types";
 
 type Handler = (data: any) => void;
 
@@ -120,7 +120,27 @@ export const api = {
   openWeb: (ip: string, port: number, secure: boolean) => call<void>("OpenWeb", ip, port, secure),
   openToolPage: (tool: "nmap" | "npcap") => call<void>("OpenToolPage", tool),
   openRDP: (ip: string) => call<void>("OpenRDP", ip),
-  openSSH: (ip: string, user: string) => call<void>("OpenSSH", ip, user),
+  termOpen: (req: TermRequest) => call<TermResult>("TermOpen", req),
+  termWrite: (id: string, data: string) => call<void>("TermWrite", id, data),
+  termResize: (id: string, cols: number, rows: number) => call<void>("TermResize", id, cols, rows),
+  termClose: (id: string) => call<void>("TermClose", id),
+  termCloseAll: () => call<void>("TermCloseAll"),
+  termTrust: (host: string, key: string, replace: boolean) => call<void>("TermTrust", host, key, replace),
+  termRecent: () => call<TermRecent[] | null>("TermRecent"),
+  termForgetRecent: (r: TermRecent) => call<void>("TermForgetRecent", r.protocol, r.host, r.port, r.user ?? ""),
+  termKeys: () => call<string[] | null>("TermKeys"),
+  pickKeyFile: () => call<string>("PickKeyFile"),
+  saveTerminalLog: (host: string, text: string) => call<string>("SaveTerminalLog", host, text),
+  openExternalTerminal: (protocol: string, host: string, port: number, user: string) => call<void>("OpenExternalTerminal", protocol, host, port, user),
+  /** Presse-papiers du système (liaison Wails) ; null si indisponible. */
+  clipboardText: async (): Promise<string | null> => {
+    try {
+      if (w.runtime?.ClipboardGetText) return (await w.runtime.ClipboardGetText()) ?? "";
+      return await navigator.clipboard.readText();
+    } catch {
+      return null;
+    }
+  },
   openShare: (ip: string, share = "") => call<void>("OpenShare", ip, share),
   wake: (mac: string) => call<void>("WakeOnLAN", mac),
   startPing: (ip: string, mode: PingMode = "auto", port = 0) => call<void>("StartPingMode", ip, mode, port),

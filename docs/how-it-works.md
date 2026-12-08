@@ -49,17 +49,17 @@ Monitoring passes have their own limit in the history and never push out the sca
 
 ## Your data
 
-Everything is in the data folder (Settings → Data shows where, usually `%AppData%\Lanterne`): `settings.json` (settings), `devices.json` (known devices, names and notes), `connaissances.json` (learned rules), `scans/` (history).
+Everything is in the data folder (Settings → Data shows where, usually `%AppData%\Lanterne`): `settings.json` (settings), `devices.json` (known devices, names and notes), `connaissances.json` (learned rules), `terminal.json` (approved host keys and recent terminal connections, never a password), `scans/` (history).
 
 - Each file is replaced in one step, after being fully written next to it: a power cut never leaves a half-written file. The previous version is kept under the same name followed by `.bak`.
 - A file that cannot be read at startup is never overwritten: it is set aside (`.corrompu`), the previous version is used if there is one, and Lanterne says so at startup and in Settings → Data.
-- To start over: Settings → Data → **Reset all data**. After confirmation, Lanterne stops whatever is running (scan, monitoring, listening), erases the settings and saved passwords, the known devices, the history, the learned rules and the error logs, with their `.bak` and `.corrompu` copies, then reloads as on a first launch. Files you exported are not touched. Only `crash.log` (a header line as long as nothing crashes) and `webview/`, the cache of the Windows display component, which holds nothing from your scans, remain in the folder; to remove them too, close Lanterne and delete the folder.
+- To start over: Settings → Data → **Reset all data**. After confirmation, Lanterne stops whatever is running (scan, monitoring, listening, terminal sessions), erases the settings and saved passwords, the known devices, the history, the learned rules, the terminal's host keys and recent connections and the error logs, with their `.bak` and `.corrompu` copies, then reloads as on a first launch. Files you exported are not touched. Only `crash.log` (a header line as long as nothing crashes) and `webview/`, the cache of the Windows display component, which holds nothing from your scans, remain in the folder; to remove them too, close Lanterne and delete the folder.
 
 Exports (CSV, JSON, HTML report) never carry the SNMP community or the account name used to query the devices.
 
 ## What Lanterne sends on the network
 
-Lanterne only **reads**. It writes to no share, changes no router setting and sends nothing outside the scanned network. Only the tools target the address you type, wherever it is.
+Lanterne only **reads**. It writes to no share, changes no router setting and sends nothing outside the scanned network. Only the tools and the terminal target the address you type, wherever it is; in the terminal, nothing goes to the device that you did not type or paste.
 
 - SNMP requests are reads (`GET`, `GETNEXT`, `GETBULK`).
 - Over UPnP, only read actions without arguments are called, plus reading port forwards by index. If a gateway returns a secret (password, Wi-Fi key), its value is not kept.
@@ -80,6 +80,18 @@ The *Tools* view gathers what an administrator does on an address, known from th
 - **Wake and wait.** The Wake-on-LAN packet leaves, then the device is watched (ICMP, ARP, TCP) for three minutes at most.
 - **Address plan.** “Free” means nothing answered at that address during the displayed scan.
 - **Subnet calculator** and **MAC address**: local computations, with no exchange at all.
+
+## The terminal
+
+The *Terminal* view opens **SSH** and **Telnet** sessions in tabs; the SSH or Telnet entry of a device's menu leads there, form prefilled.
+
+- **Host key.** On the first SSH connection, Lanterne shows the SHA-256 fingerprint of the device's key and opens nothing until you approve it. It is then checked on every connection. If it changes, the connection stops and both fingerprints are shown: expected after a reinstall or a replacement, otherwise a sign that another machine answers at that address. Replacing the key takes an explicit action.
+- **Authentication.** Password (`password` and `keyboard-interactive` methods, the latter used by much network equipment) or a private key in OpenSSH or PEM format, with or without a passphrase. A PuTTY key (`.ppk`) must first be exported to OpenSSH format with PuTTYgen. The Windows SSH agent is not consulted.
+- **What is kept.** Approved host keys and the list of the last twelve connections (protocol, address, port, user name, key path), in `terminal.json`. **No password or passphrase is ever saved**: they stay in memory for as long as the tab lives, for the *Reconnect* button, and vanish with it.
+- **Old equipment.** By default only current SSH algorithms are offered. A device that shares none of them is reported, and *old equipment* mode adds those retired for their weakness (SHA-1 key exchanges and signatures, CBC ciphers, DSA keys). Keep it for a network you trust.
+- **Telnet** sends everything in clear text, password included; the tab says so. Lanterne negotiates the terminal type and the window size, nothing else.
+- **Keyboard.** `Ctrl+Shift+C` copies the selection (so does `Ctrl+C` when text is selected), `Ctrl+V` and `Shift+Insert` paste; right-click copies the selection or, with none, pastes. Scrollback keeps 10,000 lines, and a session's text can be saved to a file.
+- **Outside Lanterne.** The same button opens the session in PuTTY if installed, otherwise in the Windows OpenSSH client (SSH only).
 
 ## Redundant routers and routing
 

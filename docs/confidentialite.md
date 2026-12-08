@@ -16,9 +16,11 @@ Pour connaître le nom des appareils, Lanterne demande à Windows de résoudre l
 
 Les outils (ping, traceroute, test de ports, services UDP, DNS) visent l'adresse ou le nom que vous saisissez. Si vous leur donnez une adresse extérieure à votre réseau, les paquets partent vers elle, et vers elle seule ; l'outil DNS pose sa question au serveur DNS de votre ordinateur ou à celui que vous indiquez. Lanterne ne contacte jamais de lui-même une adresse que vous n'avez pas demandée.
 
+Le terminal (SSH, Telnet) se connecte à l'appareil que vous désignez et ne lui envoie que ce que vous tapez ou collez. Telnet transmet tout en clair, mot de passe compris : c'est le protocole qui le veut, et Lanterne le rappelle.
+
 ### Ce que Lanterne enregistre
 
-Le résultat des scans, la liste des appareils connus, vos réglages et les noms ou notes que vous donnez aux appareils sont enregistrés dans le dossier de données de Lanterne, sur votre ordinateur, et nulle part ailleurs. Les mots de passe que vous saisissez (compte pour les partages, SNMPv3) y sont chiffrés par Windows (DPAPI) ; les communautés SNMP v1/v2c y sont en clair.
+Le résultat des scans, la liste des appareils connus, vos réglages et les noms ou notes que vous donnez aux appareils sont enregistrés dans le dossier de données de Lanterne, sur votre ordinateur, et nulle part ailleurs. Les mots de passe que vous saisissez (compte pour les partages, SNMPv3) y sont chiffrés par Windows (DPAPI) ; les communautés SNMP v1/v2c y sont en clair. Pour le terminal, Lanterne garde les clés d'hôte SSH que vous approuvez et la liste des connexions récentes (adresse, port, nom d'utilisateur, chemin du fichier de clé) ; les mots de passe et phrases secrètes saisis dans le terminal ne sont jamais enregistrés.
 
 Désinstaller Lanterne (version Microsoft Store) supprime ce dossier. Avec l'exécutable distribué seul, supprimez `%AppData%\Lanterne`.
 
@@ -44,9 +46,11 @@ To learn device names, Lanterne asks Windows to resolve their addresses (reverse
 
 The tools (ping, traceroute, port test, UDP services, DNS) target the address or name you type. If you give them an address outside your network, packets go to it, and to it alone; the DNS tool asks the DNS server of your computer or the one you enter. Lanterne never contacts on its own an address you did not ask for.
 
+The terminal (SSH, Telnet) connects to the device you name and sends it only what you type or paste. Telnet sends everything in clear text, password included: that is how the protocol works, and Lanterne says so.
+
 ### What Lanterne stores
 
-Scan results, the list of known devices, your settings and the names or notes you give to devices are stored in Lanterne's data folder, on your computer, and nowhere else. Passwords you enter (account for shares, SNMPv3) are encrypted there by Windows (DPAPI); SNMP v1/v2c community strings are stored in clear text.
+Scan results, the list of known devices, your settings and the names or notes you give to devices are stored in Lanterne's data folder, on your computer, and nowhere else. Passwords you enter (account for shares, SNMPv3) are encrypted there by Windows (DPAPI); SNMP v1/v2c community strings are stored in clear text. For the terminal, Lanterne keeps the SSH host keys you approve and the list of recent connections (address, port, user name, key file path); passwords and passphrases typed in the terminal are never saved.
 
 Uninstalling Lanterne (Microsoft Store version) deletes this folder. With the standalone executable, delete `%AppData%\Lanterne`.
 

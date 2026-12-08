@@ -59,7 +59,8 @@ Get-FileHash .\Lanterne-amd64.exe
 - **Spots shares** on Windows, Samba and Mac, and those that can be read **without a password**.
 - **Follows the network over time**: history, comparison of two scans, periodic monitoring with Windows notifications.
 - **A toolbox** for a scanned device or any address: **ICMP, ARP or TCP** ping (automatic fallback when the device ignores ping), traceroute, TCP port test, **light UDP scan** (25 services queried in their own protocol), DNS, wake and wait, address plan, subnet calculator, MAC address identification.
-- **Acts and exports**: web interface, Remote Desktop, SSH, Wake-on-LAN; CSV, JSON and printable HTML report.
+- **A built-in SSH and Telnet terminal**, in tabs: password or private key, host key checked on every connection, "old equipment" mode for ageing gear, session text can be saved. No password is kept.
+- **Acts and exports**: web interface, Remote Desktop, Wake-on-LAN; CSV, JSON and printable HTML report.
 
 ## Screenshots
 
@@ -68,12 +69,13 @@ Get-FileHash .\Lanterne-amd64.exe
 | ![Private MAC address](docs/img/en/mac-privee.png) Private MAC addresses of phones | ![Gateway](docs/img/en/passerelle.png) What the router exposes: public IP, port forwards |
 | ![SSL / TLS](docs/img/en/tls.png) SSL / TLS and certificate audit | ![Shares](docs/img/en/partages.png) Windows and Mac shares, light theme |
 | ![Topology](docs/img/en/topologie.png) Topology read over SNMP, LLDP and CDP | ![Tools](docs/img/en/outils.png) Toolbox: here the address plan |
+| ![Terminal](docs/img/en/terminal.png) Built-in SSH and Telnet terminal | |
 
 The screenshots show the built-in demo network: you can browse it without scanning anything, from the empty device list or from Settings → *Show the demo network*.
 
 ## Respect for your network and your data
 
-- Lanterne only **reads**: it writes to no share and changes no router setting.
+- Lanterne only **reads**: it writes to no share and changes no router setting. In the terminal, only what you type goes to the device.
 - **No telemetry**, no automatic update, no call to the Internet. Everything stays in a folder of your Windows profile.
 - Saved passwords (share account, SNMPv3) are encrypted by Windows (DPAPI); exports carry neither SNMP community nor account name.
 - To list shares, Lanterne uses your Windows session by default, with private addresses only. **Turn this setting off on a network you do not control** (hotel, trade show, a customer's network).

@@ -17,6 +17,7 @@ import { SharesView } from "./views/SharesView";
 import { HistoryView } from "./views/HistoryView";
 import { MonitorView } from "./views/MonitorView";
 import { ToolsView } from "./views/ToolsView";
+import { TerminalView } from "./views/TerminalView";
 import { SettingsView } from "./views/SettingsView";
 import { Logo } from "./components/Icons";
 import { dataProblemText, scanTarget } from "./lib/util";
@@ -55,6 +56,8 @@ export async function refreshHistory() {
 async function boot() {
   const settings = await api.settings();
   applySettings(settings);
+  // Sessions de terminal d'avant un rechargement : plus personne ne les affiche.
+  void api.termCloseAll().catch(() => {});
 
   const [caps, protocols, networks, scan, devices, feed, history, monitor, listening] = await Promise.all([
     safe(api.capabilities(), null),
@@ -158,6 +161,7 @@ export function App() {
           {view === "shares" && <SharesView />}
           {view === "history" && <HistoryView />}
           {view === "tools" && <ToolsView />}
+          {view === "terminal" && <TerminalView />}
           {view === "monitor" && <MonitorView />}
           {view === "settings" && <SettingsView />}
         </div>

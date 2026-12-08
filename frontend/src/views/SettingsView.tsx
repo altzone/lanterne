@@ -101,7 +101,7 @@ function ToolsInstall({ caps }: { caps: Capabilities | null | undefined }) {
   );
 }
 
-const RESET_ITEMS = ["settings", "devices", "history", "kb", "logs"] as const;
+const RESET_ITEMS = ["settings", "devices", "history", "kb", "terminal", "logs"] as const;
 
 // Remise à zéro de tout ce que Lanterne a enregistré, après confirmation.
 // L'interface est ensuite rechargée : elle repart comme au premier lancement.

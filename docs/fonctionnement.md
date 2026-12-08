@@ -49,17 +49,17 @@ Les passages de la surveillance ont leur propre limite dans l'historique et ne c
 
 ## Vos données
 
-Tout est dans le dossier de données (Réglages → Données en affiche l'emplacement, `%AppData%\Lanterne` en général) : `settings.json` (réglages), `devices.json` (appareils connus, noms et notes), `connaissances.json` (règles apprises), `scans/` (historique).
+Tout est dans le dossier de données (Réglages → Données en affiche l'emplacement, `%AppData%\Lanterne` en général) : `settings.json` (réglages), `devices.json` (appareils connus, noms et notes), `connaissances.json` (règles apprises), `terminal.json` (clés d'hôte approuvées et connexions récentes du terminal, sans aucun mot de passe), `scans/` (historique).
 
 - Chaque fichier est remplacé d'un bloc, après avoir été écrit entièrement à côté : une coupure de courant ne laisse pas un fichier à moitié écrit. La version précédente est gardée sous le même nom suivi de `.bak`.
 - Un fichier illisible au lancement n'est jamais écrasé : il est mis de côté (`.corrompu`), la version précédente est reprise si elle existe, et Lanterne le dit au lancement et dans Réglages → Données.
-- Pour repartir de zéro : Réglages → Données → **Réinitialiser toutes les données**. Après confirmation, Lanterne arrête ce qui tourne (scan, surveillance, écoute), efface les réglages et les mots de passe enregistrés, les appareils connus, l'historique, les règles apprises, les journaux d'erreurs, avec leurs copies `.bak` et `.corrompu`, puis se recharge comme à un premier lancement. Les fichiers que vous avez exportés ne sont pas touchés. Il ne reste dans le dossier que `crash.log` (une ligne d'en-tête tant que rien ne tombe) et `webview/`, le cache du composant d'affichage de Windows, qui ne contient rien de vos scans ; pour les retirer aussi, fermez Lanterne et supprimez le dossier.
+- Pour repartir de zéro : Réglages → Données → **Réinitialiser toutes les données**. Après confirmation, Lanterne arrête ce qui tourne (scan, surveillance, écoute, sessions de terminal), efface les réglages et les mots de passe enregistrés, les appareils connus, l'historique, les règles apprises, les clés d'hôte et les connexions récentes du terminal, les journaux d'erreurs, avec leurs copies `.bak` et `.corrompu`, puis se recharge comme à un premier lancement. Les fichiers que vous avez exportés ne sont pas touchés. Il ne reste dans le dossier que `crash.log` (une ligne d'en-tête tant que rien ne tombe) et `webview/`, le cache du composant d'affichage de Windows, qui ne contient rien de vos scans ; pour les retirer aussi, fermez Lanterne et supprimez le dossier.
 
 Les exports (CSV, JSON, rapport HTML) n'emportent ni la communauté SNMP ni le nom du compte utilisés pour interroger les appareils.
 
 ## Ce que Lanterne envoie sur le réseau
 
-Lanterne ne fait que **lire**. Il n'écrit sur aucun partage, ne modifie aucun réglage de routeur et n'envoie rien hors du réseau scanné. Seuls les outils visent l'adresse que vous saisissez, où qu'elle soit.
+Lanterne ne fait que **lire**. Il n'écrit sur aucun partage, ne modifie aucun réglage de routeur et n'envoie rien hors du réseau scanné. Seuls les outils et le terminal visent l'adresse que vous saisissez, où qu'elle soit ; dans le terminal, rien ne part vers l'appareil que vous n'ayez tapé ou collé.
 
 - Les requêtes SNMP sont des lectures (`GET`, `GETNEXT`, `GETBULK`).
 - En UPnP, seules les actions de lecture sans argument sont appelées, plus la lecture des redirections de ports par index. Si une passerelle renvoie un secret (mot de passe, clé Wi-Fi), sa valeur n'est pas conservée.
@@ -80,6 +80,18 @@ La vue *Outils* réunit ce qu'un administrateur fait sur une adresse, connue du 
 - **Réveil suivi.** Le paquet Wake-on-LAN part, puis l'appareil est guetté (ICMP, ARP, TCP) pendant trois minutes au plus.
 - **Plan d'adressage.** « Libre » veut dire que rien n'a répondu à cette adresse pendant le scan affiché.
 - **Calcul de sous-réseau** et **adresse MAC** : calculs locaux, sans aucun échange.
+
+## Le terminal
+
+La vue *Terminal* ouvre des sessions **SSH** et **Telnet** dans des onglets ; l'entrée SSH ou Telnet du menu d'un appareil y mène, formulaire prérempli.
+
+- **Clé de l'hôte.** À la première connexion SSH, Lanterne montre l'empreinte SHA-256 de la clé de l'appareil et n'ouvre rien tant que vous ne l'avez pas approuvée. Elle est ensuite vérifiée à chaque connexion. Si elle change, la connexion s'arrête et les deux empreintes sont affichées : c'est normal après une réinstallation ou un remplacement, et c'est sinon le signe qu'une autre machine répond à cette adresse. Remplacer la clé demande un geste explicite.
+- **Identification.** Mot de passe (méthodes `password` et `keyboard-interactive`, celle de beaucoup d'équipements réseau) ou clé privée au format OpenSSH ou PEM, avec ou sans phrase secrète. Une clé PuTTY (`.ppk`) doit d'abord être exportée au format OpenSSH avec PuTTYgen. L'agent SSH de Windows n'est pas consulté.
+- **Ce qui est gardé.** Les clés d'hôte approuvées et la liste des douze dernières connexions (protocole, adresse, port, nom d'utilisateur, chemin de la clé), dans `terminal.json`. **Aucun mot de passe ni phrase secrète n'est enregistré** : ils restent en mémoire le temps de l'onglet, pour le bouton *Reconnecter*, et disparaissent avec lui.
+- **Matériel ancien.** Par défaut, seuls les algorithmes SSH actuels sont proposés. Un appareil qui n'en partage aucun est signalé, et le mode *matériel ancien* ajoute ceux qui ont été retirés pour leur faiblesse (échanges de clés et signatures SHA-1, chiffrement CBC, clés DSA). À réserver à un réseau de confiance.
+- **Telnet** transmet tout en clair, mot de passe compris ; l'onglet le rappelle. Lanterne négocie le type de terminal et la taille de la fenêtre, rien d'autre.
+- **Au clavier.** `Ctrl+Maj+C` copie la sélection (`Ctrl+C` aussi quand du texte est sélectionné), `Ctrl+V` et `Maj+Inser` collent ; le clic droit copie la sélection ou, sans sélection, colle. L'historique garde 10 000 lignes, et le texte d'une session s'enregistre dans un fichier.
+- **Hors de Lanterne.** Le même bouton ouvre la session dans PuTTY s'il est installé, sinon dans le client OpenSSH de Windows (SSH seulement).
 
 ## Routeurs redondants et routage
 

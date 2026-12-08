@@ -59,7 +59,8 @@ Get-FileHash .\Lanterne-amd64.exe
 - **Repérer les partages** Windows, Samba et Mac, et ceux qui se lisent **sans mot de passe**.
 - **Suivre le réseau dans le temps** : historique, comparaison de deux scans, surveillance périodique avec notification Windows.
 - **Une boîte à outils** pour un appareil du scan ou n'importe quelle adresse : ping **ICMP, ARP ou TCP** (bascule automatique quand l'appareil ignore le ping), traceroute, test de ports TCP, **scan UDP léger** (25 services interrogés dans leur protocole), DNS, réveil suivi, plan d'adressage, calcul de sous-réseau, identification d'une adresse MAC.
-- **Agir et exporter** : interface web, Bureau à distance, SSH, Wake-on-LAN ; export CSV, JSON et rapport HTML imprimable.
+- **Un terminal SSH et Telnet intégré**, en onglets : mot de passe ou clé privée, clé de l'hôte vérifiée à chaque connexion, mode « matériel ancien » pour les vieux équipements, texte de la session enregistrable. Aucun mot de passe n'est gardé.
+- **Agir et exporter** : interface web, Bureau à distance, Wake-on-LAN ; export CSV, JSON et rapport HTML imprimable.
 
 ## Aperçu
 
@@ -68,12 +69,13 @@ Get-FileHash .\Lanterne-amd64.exe
 | ![Adresse MAC privée](docs/img/fr/mac-privee.png) Adresses MAC privées des téléphones | ![Passerelle](docs/img/fr/passerelle.png) Ce que le routeur expose : IP publique, redirections de ports |
 | ![SSL / TLS](docs/img/fr/tls.png) Audit SSL / TLS et certificats | ![Partages](docs/img/fr/partages.png) Partages Windows et Mac, thème clair |
 | ![Topologie](docs/img/fr/topologie.png) Topologie relevée en SNMP, LLDP et CDP | ![Outils](docs/img/fr/outils.png) Boîte à outils : ici le plan d'adressage |
+| ![Terminal](docs/img/fr/terminal.png) Terminal SSH et Telnet intégré | |
 
 Les captures montrent le réseau de démonstration intégré : il se parcourt sans rien scanner, depuis la liste vide ou depuis Réglages → *Afficher le réseau de démonstration*.
 
 ## Respect du réseau et de vos données
 
-- Lanterne ne fait que **lire** : il n'écrit sur aucun partage et ne modifie aucun réglage de routeur.
+- Lanterne ne fait que **lire** : il n'écrit sur aucun partage et ne modifie aucun réglage de routeur. Dans le terminal, seul ce que vous tapez part vers l'appareil.
 - **Aucune télémétrie**, aucune mise à jour automatique, aucun appel à Internet. Tout reste dans un dossier de votre profil Windows.
 - Les mots de passe enregistrés (compte des partages, SNMPv3) sont chiffrés par Windows (DPAPI) ; les exports n'emportent ni communauté SNMP ni nom de compte.
 - Pour lister les partages, Lanterne utilise par défaut votre session Windows, auprès d'adresses privées seulement. **Désactivez ce réglage sur un réseau que vous ne maîtrisez pas** (hôtel, salon, réseau d'un client).

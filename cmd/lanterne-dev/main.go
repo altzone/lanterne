@@ -65,6 +65,9 @@ func (b *browser) Launch(name string, args ...string) error {
 	return nil
 }
 
+// PickFile : pas de sélecteur de fichiers dans un navigateur.
+func (b *browser) PickFile(string) (string, error) { return "", nil }
+
 func (b *browser) Notify(title, body string) {
 	b.Emit("notify", map[string]string{"title": title, "body": body})
 }

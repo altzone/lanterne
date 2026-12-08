@@ -1,5 +1,5 @@
 // Navigation principale.
-import { Activity, FolderTree, History, MonitorSmartphone, Radar, Settings, ShieldCheck, Waypoints, Wrench } from "lucide-react";
+import { Activity, FolderTree, History, MonitorSmartphone, Radar, Settings, ShieldCheck, SquareTerminal, Waypoints, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { setState, useStore } from "../store";
 import type { View } from "../store";
@@ -36,6 +36,7 @@ export function Sidebar() {
   const monitor = useStore((s) => s.monitor.running);
   const listening = useStore((s) => s.listening);
   const version = useStore((s) => s.caps?.version);
+  const sessions = useStore((s) => s.terms.filter((x) => x.status === "open").length);
 
   let count = 0;
   let alerts = 0;
@@ -60,6 +61,7 @@ export function Sidebar() {
         <Item view="shares" icon={<FolderTree size={17} />} label={t("nav.shares")} badge={openCount} tone="warn" />
         <Item view="history" icon={<History size={17} />} label={t("nav.history")} />
         <Item view="tools" icon={<Wrench size={17} />} label={t("nav.tools")} />
+        <Item view="terminal" icon={<SquareTerminal size={17} />} label={t("nav.terminal")} badge={sessions} tone="neutral" />
         <Item view="monitor" icon={<Activity size={17} />} label={t("nav.monitor")} dot={monitor} />
       </div>
       <div className="nav nav-bottom">

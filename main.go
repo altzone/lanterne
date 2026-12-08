@@ -78,9 +78,20 @@ func (d *desktop) SaveFile(defaultName string, data []byte) (string, error) {
 	return path, os.WriteFile(path, data, 0o644)
 }
 
+// PickFile ouvre le sélecteur de fichiers de Windows.
+func (d *desktop) PickFile(title string) (string, error) {
+	return runtime.OpenFileDialog(d.ctx, runtime.OpenDialogOptions{Title: title, ShowHiddenFiles: true})
+}
+
 func (d *desktop) Launch(name string, args ...string) error {
 	var cmd *exec.Cmd
-	if name == "ssh" {
+	if name == "putty" {
+		putty, err := puttyPath()
+		if err != nil {
+			return err
+		}
+		cmd = exec.Command(putty, args...)
+	} else if name == "ssh" {
 		ssh, err := sshPath()
 		if err != nil {
 			return err
@@ -153,6 +164,25 @@ func findProgram(name string, dirs []string) string {
 		}
 	}
 	return name
+}
+
+// puttyPath rend le chemin complet de PuTTY : son dossier d'installation
+// habituel, sinon le PATH (jamais le dossier courant, que LookPath refuse).
+func puttyPath() (string, error) {
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"} {
+		if dir := os.Getenv(env); dir != "" {
+			p := filepath.Join(dir, "PuTTY", "putty.exe")
+			if _, err := os.Stat(p); err == nil {
+				return p, nil
+			}
+		}
+	}
+	if p, err := exec.LookPath("putty.exe"); err == nil {
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs, nil
+		}
+	}
+	return "", app.ErrNotInstalled
 }
 
 // sshPath rend le chemin complet du client SSH : celui de Windows, sinon

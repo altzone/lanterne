@@ -41,11 +41,12 @@ POUR ALLER PLUS LOIN
 • SNMP v1, v2c et v3 : système, interfaces, consommables d'imprimante, onduleurs, et la topologie du réseau (voisins LLDP et CDP, port de switch de chaque appareil).
 • Écoute des annonces : mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.
 • Surveillance périodique avec notification Windows, historique et comparaison de deux scans.
-• Actions directes : interface web, Bureau à distance, SSH, ping continu, traceroute, Wake-on-LAN.
+• Terminal SSH et Telnet intégré, en onglets, avec vérification de la clé de l'hôte.
+• Actions directes : interface web, Bureau à distance, ping continu, traceroute, Wake-on-LAN.
 • Export CSV, JSON et rapport HTML imprimable.
 
 RESPECT DU RÉSEAU ET DE VOS DONNÉES
-• Lan-terne ne fait que lire : il n'écrit sur aucun partage et ne modifie aucun réglage de routeur.
+• Lan-terne ne fait que lire : il n'écrit sur aucun partage et ne modifie aucun réglage de routeur. Dans le terminal, seul ce que vous tapez part vers l'appareil.
 • Aucune télémétrie, aucune publicité, aucun compte, aucun appel à Internet. Tout reste sur votre PC.
 • Les mots de passe enregistrés sont chiffrés par Windows.
 • Aucun droit administrateur n'est nécessaire, aucun pilote n'est installé.
@@ -74,6 +75,7 @@ Prévient quand un appareil apparaît ou disparaît
 Garde l'historique et compare deux scans
 Exporte en CSV, JSON ou rapport imprimable
 Boîte à outils : ping ICMP, ARP ou TCP, ports, services UDP, DNS, plan d'adressage
+Terminal SSH et Telnet intégré, en onglets, sans mot de passe enregistré
 Aucune télémétrie, aucun compte : tout reste sur votre PC
 ```
 
@@ -82,6 +84,7 @@ Aucune télémétrie, aucun compte : tout reste sur votre PC
 À coller dans le champ « Nouveautés de cette version » de la mise à jour.
 
 ```text
+Terminal SSH et Telnet intégré : sessions en onglets, mot de passe ou clé privée, clé de l'hôte vérifiée à chaque connexion, mode « matériel ancien ». Aucun mot de passe n'est enregistré.
 Nouvelle boîte à outils, pour un appareil du scan ou n'importe quelle adresse :
 - Ping ICMP, ARP ou TCP : quand un appareil ignore le ping classique, Lanterne bascule tout seul sur ARP puis TCP.
 - Services UDP : 25 services (DNS, NTP, SNMP, VPN, SIP…) interrogés en deux secondes.
@@ -125,11 +128,12 @@ GOING FURTHER
 • SNMP v1, v2c and v3: system, interfaces, printer supplies, UPS, and the network topology (LLDP and CDP neighbors, the switch port of each device).
 • Listens to announcements: mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.
 • Periodic monitoring with Windows notifications, history, and comparison of two scans.
-• Direct actions: web interface, Remote Desktop, SSH, continuous ping, traceroute, Wake-on-LAN.
+• Built-in SSH and Telnet terminal, in tabs, with host key verification.
+• Direct actions: web interface, Remote Desktop, continuous ping, traceroute, Wake-on-LAN.
 • CSV and JSON export, printable HTML report.
 
 RESPECT FOR YOUR NETWORK AND YOUR DATA
-• Lan-terne only reads: it writes to no share and changes no router setting.
+• Lan-terne only reads: it writes to no share and changes no router setting. In the terminal, only what you type goes to the device.
 • No telemetry, no ads, no account, no call to the Internet. Everything stays on your PC.
 • Saved passwords are encrypted by Windows.
 • No administrator rights are required and no driver is installed.
@@ -158,6 +162,7 @@ Warns you when a device appears or disappears
 Keeps a history and compares two scans
 Exports to CSV, JSON or a printable report
 Toolbox: ICMP, ARP or TCP ping, ports, UDP services, DNS, address plan
+Built-in SSH and Telnet terminal, in tabs, with no password saved
 No telemetry, no account: everything stays on your PC
 ```
 
@@ -166,6 +171,7 @@ No telemetry, no account: everything stays on your PC
 To paste into the “What's new in this version” field of the update.
 
 ```text
+Built-in SSH and Telnet terminal: sessions in tabs, password or private key, host key checked on every connection, "old equipment" mode. No password is ever saved.
 New toolbox, for a scanned device or any address:
 - ICMP, ARP or TCP ping: when a device ignores regular ping, Lanterne falls back to ARP, then TCP, on its own.
 - UDP services: 25 services (DNS, NTP, SNMP, VPN, SIP…) queried in two seconds.

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,16 +27,36 @@ type fakePlatform struct {
 	launches [][]string
 	saved    map[string][]byte
 	events   map[string]int
+	// termOut : sortie des sessions de terminal, par identifiant.
+	termOut map[string][]byte
+	// missing : programmes externes absents du poste.
+	missing map[string]bool
+	pick    string
 }
 
-func (f *fakePlatform) Emit(event string, _ any) {
+func (f *fakePlatform) Emit(event string, data any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.events == nil {
 		f.events = map[string]int{}
 	}
 	f.events[event]++
+	if msg, ok := data.(map[string]string); ok && event == "term:data" {
+		raw, _ := base64.StdEncoding.DecodeString(msg["data"])
+		if f.termOut == nil {
+			f.termOut = map[string][]byte{}
+		}
+		f.termOut[msg["id"]] = append(f.termOut[msg["id"]], raw...)
+	}
 }
+
+func (f *fakePlatform) count(event string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.events[event]
+}
+
+func (f *fakePlatform) PickFile(string) (string, error) { return f.pick, nil }
 
 func (f *fakePlatform) OpenURL(url string) error {
 	f.mu.Lock()
@@ -57,6 +78,9 @@ func (f *fakePlatform) SaveFile(name string, data []byte) (string, error) {
 func (f *fakePlatform) Launch(name string, args ...string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.missing[name] {
+		return ErrNotInstalled
+	}
 	f.launches = append(f.launches, append([]string{name}, args...))
 	return nil
 }
@@ -223,27 +247,6 @@ func TestOpenShareNeedsALiveScan(t *testing.T) {
 	}
 	if len(p.launches) != 0 {
 		t.Errorf("programme lancé : %q", p.launches)
-	}
-}
-
-func TestOpenSSH(t *testing.T) {
-	a, p := newApp(t)
-	for user, want := range map[string]string{"": "192.168.1.8", "admin": "admin@192.168.1.8", ` BUREAU\j.martin `: `BUREAU\j.martin@192.168.1.8`} {
-		if err := a.OpenSSH("192.168.1.8", user); err != nil {
-			t.Fatalf("OpenSSH(%q) : %v", user, err)
-		}
-		if got := p.launches[len(p.launches)-1]; len(got) != 2 || got[0] != "ssh" || got[1] != want {
-			t.Errorf("OpenSSH(%q) : %q, attendu ssh %q", user, got, want)
-		}
-	}
-	n := len(p.launches)
-	for _, bad := range []string{"-oProxyCommand=calc", "a b", "a&calc", "a|b", "root@autre", `a"b`, "a;b", "a%PATH%", "a^b", "a(b)", strings.Repeat("u", 65)} {
-		if a.OpenSSH("192.168.1.8", bad) == nil {
-			t.Errorf("OpenSSH(%q) aurait dû être refusé", bad)
-		}
-	}
-	if len(p.launches) != n {
-		t.Error("un nom refusé a tout de même lancé ssh")
 	}
 }
 

@@ -1,10 +1,10 @@
 // État global de l'interface : un petit magasin observable, sans dépendance.
 import { useSyncExternalStore } from "react";
 import type {
-  Capabilities, Device, FeedItem, MonitorState, Network, ProtocolInfo, ScanState, ScanSummary, Settings,
+  Capabilities, Device, FeedItem, MonitorState, Network, ProtocolInfo, ScanState, ScanSummary, Settings, TermProtocol,
 } from "./types";
 
-export type View = "devices" | "topology" | "feed" | "certs" | "shares" | "history" | "tools" | "monitor" | "settings";
+export type View = "devices" | "topology" | "feed" | "certs" | "shares" | "history" | "tools" | "terminal" | "monitor" | "settings";
 
 export type ToolId = "ping" | "trace" | "ports" | "udp" | "dns" | "subnet" | "mac" | "wake" | "plan";
 
@@ -24,8 +24,31 @@ export interface ScanForm {
 export type DetailTab = "overview" | "ports" | "tls" | "snmp" | "shares" | "gateway" | "discovery";
 
 export interface Dialog {
-  kind: "ping" | "trace" | "ssh";
+  kind: "ping" | "trace";
   ip: string;
+  name?: string;
+}
+
+/** Onglet du terminal : une session ouverte, ou fermée mais encore lisible. */
+export interface TermTab {
+  id: string;
+  title: string;
+  protocol: TermProtocol;
+  host: string;
+  port: number;
+  user: string;
+  status: "open" | "closed";
+  demo: boolean;
+  legacy: boolean;
+  /** Raison de la fermeture, si ce n'est pas une fin normale. */
+  error?: string;
+}
+
+/** Connexion proposée par une action sur un appareil. */
+export interface TermDraft {
+  protocol: TermProtocol;
+  host: string;
+  port?: number;
   name?: string;
 }
 
@@ -45,6 +68,10 @@ export interface State {
   /** Boîte à outils : outil affiché et cible saisie. */
   tool: ToolId;
   toolTarget: string;
+  /** Terminal : onglets, onglet affiché ("" : nouvelle connexion), brouillon. */
+  terms: TermTab[];
+  termActive: string;
+  termDraft: TermDraft | null;
   selectedKey: string | null;
   detailTab: DetailTab;
   form: ScanForm;
@@ -73,6 +100,9 @@ let state: State = {
   view: "devices",
   tool: "ping",
   toolTarget: "",
+  terms: [],
+  termActive: "",
+  termDraft: null,
   selectedKey: null,
   detailTab: "overview",
   form: { targets: "", iface: "", profile: "standard" },
