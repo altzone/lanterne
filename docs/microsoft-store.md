@@ -117,7 +117,7 @@ Dans la soumission du produit :
 - **Packages** : déposer le `.msixbundle`. Famille d'appareils : *Windows 10/11 Desktop*.
 - **Properties** : catégorie *Utilities & tools*. Adresse de la politique de confidentialité : `https://github.com/altzone/lanterne/blob/main/docs/confidentialite.md` (page publique, en français et en anglais).
 - **Age ratings** : questionnaire ; Lanterne n'a ni contenu, ni achat, ni échange entre utilisateurs.
-- **Store listings** : une fiche en français et une en anglais (le paquet déclare les deux langues) ; au moins une capture d'écran chacune. Les captures de `docs/img/fr/` et `docs/img/en/` conviennent (2720 × 1640 pixels).
+- **Store listings** : une fiche en français et une en anglais (le paquet déclare les deux langues) ; au moins une capture d'écran chacune. Les captures de `docs/img/fr/` et `docs/img/en/` conviennent (2720 × 1640 pixels). La description, les fonctionnalités, les termes de recherche et les logos sont prêts dans [store/fiche.md](store/fiche.md).
 - **Submission options** → *Restricted capabilities* : justifier `runFullTrust` (texte ci-dessous). Y mettre aussi les notes pour les testeurs.
 
 La certification prend en général quelques jours ouvrés.
