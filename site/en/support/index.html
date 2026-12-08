@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanterne support: diagnostics and reporting a problem</title>
+<meta name="description" content="Run Lanterne&#x27;s diagnostics, what to do if the window does not open or the application closes, and how to report a problem.">
+<link rel="canonical" href="https://lanterne.altzone.net/en/support/">
+<link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/support/">
+<link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/support/">
+<link rel="alternate" hreflang="x-default" href="https://lanterne.altzone.net/support/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Lanterne">
+<meta property="og:title" content="Lanterne support: diagnostics and reporting a problem">
+<meta property="og:description" content="Run Lanterne&#x27;s diagnostics, what to do if the window does not open or the application closes, and how to report a problem.">
+<meta property="og:url" content="https://lanterne.altzone.net/en/support/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:image" content="https://lanterne.altzone.net/assets/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0f1218">
+<link rel="icon" href="../../assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/icon-180.png">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Skip to content</a>
+<header class="top">
+<div class="wrap">
+<a class="brand" href="../../en/"><img src="../../assets/icon-64.png" width="32" height="32" alt="">Lanterne</a>
+<nav aria-label="Main navigation">
+<a href="../../en/#features">Features</a>
+<a href="../../en/#download">Download</a>
+<a href="../../en/support/" aria-current="page">Support</a>
+<a class="lang" href="../../support/" lang="fr" hreflang="fr">Français</a>
+<a href="https://github.com/altzone/lanterne">GitHub</a>
+<button class="theme" type="button" hidden data-light="Light theme" data-dark="Dark theme"></button>
+</nav>
+</div>
+</header>
+<main id="contenu">
+<article class="doc">
+<div class="wrap">
+<h1>Support</h1>
+<ul class="toc">
+<li><a href="#diagnostics">Run the diagnostics</a></li>
+<li><a href="#window">The window does not open</a></li>
+<li><a href="#crash">Lanterne closes by itself</a></li>
+<li><a href="#report">Report a problem</a></li>
+<li><a href="#questions">Common questions</a></li>
+</ul>
+
+<h2 id="diagnostics">Run the diagnostics</h2>
+<p>Settings → Diagnostics → <em>Run diagnostics</em> checks, on this computer, every mechanism scanning relies on: ARP, ping, TCP and UDP probes, announcement protocols, Npcap, encryption, Windows session, notifications. It produces a text report to save or copy.</p>
+<p>The report contains no computer name, no account name and no public IP address; MAC addresses are reduced to their vendor prefix.</p>
+
+<h2 id="window">The window does not open</h2>
+<p>The same diagnostics run without the window, from a command prompt opened in the folder of the executable:</p>
+<pre><code>Lanterne-amd64.exe --diag</code></pre>
+<p>The report is written next to the executable, then opened in Notepad.</p>
+<p>Lanterne needs Windows 10 or 11 with the WebView2 runtime, which ships with Windows 11 and with any up-to-date Windows 10.</p>
+
+<h2 id="crash">Lanterne closes by itself</h2>
+<p>The cause is written to a log (<code>crash.log</code>, in the data folder). At the next launch, a banner offers two things:</p>
+<ul>
+<li><strong>Copy summary</strong>: a few lines to paste into a message, with the Lanterne and Go versions, the cause of the crash and the faulty call stack;</li>
+<li><strong>Save full report</strong>: a text file with the whole trace, the internal errors that were caught and the last diagnostics.</li>
+</ul>
+<p>The summary is also included in the diagnostics report.</p>
+
+<h2 id="report">Report a problem</h2>
+<p>Open an issue on the <a href="https://github.com/altzone/lanterne/issues">project's issues page</a>, in English or in French. It is the only way to get in touch. Attach:</p>
+<ul>
+<li>the diagnostics report;</li>
+<li>if Lanterne closed by itself, the summary or the full report offered at the next launch;</li>
+<li>for a device that is recognised wrongly, the text given by the <em>Copy anonymised fingerprint</em> button of its panel.</li>
+</ul>
+<p>These files and texts leave your computer only if you send them. Read them before sharing: an issue is public.</p>
+
+<h2 id="questions">Common questions</h2>
+<h3>Windows shows "Windows protected your PC"</h3>
+<p>The executable downloaded from GitHub is not signed. Click <em>More info</em>, then <em>Run anyway</em>. To check the file before running it, see <a href="../#download">Download</a>.</p>
+<h3>Devices are missing, or have no name</h3>
+<p>Check that the Windows firewall allows Lanterne on <strong>private networks</strong>: otherwise, replies to discovery queries (mDNS, SSDP, WS-Discovery…) never arrive.</p>
+<h3>A device is listed without a MAC address</h3>
+<p>The device panel says which of these two cases applies:</p>
+<ul>
+<li><strong>outside this computer's network</strong>: the device is reached through a router or a VPN. A MAC address does not cross a router; this is a limit of the network, not of Lanterne;</li>
+<li><strong>not obtained during this scan</strong>: the device announced itself but answered no request. A new scan usually finds it.</li>
+</ul>
+<h3>Monitoring no longer reports anything</h3>
+<p>Monitoring remembers the network it was started on. It skips its passes, silently, when the computer is no longer on that network; the reason is shown on the Monitoring screen. After replacing the router, stop monitoring and start it again.</p>
+<h3>Start from scratch</h3>
+<p>Settings → Data → <strong>Reset all data</strong> erases, after confirmation, the settings and saved passwords, the known devices, the history and the learned rules. The files you exported are not touched.</p>
+<p>The <a href="https://github.com/altzone/lanterne/blob/main/docs/how-it-works.md">How it works</a> page of the documentation covers each of these points in detail.</p>
+</div>
+</article>
+</main>
+<footer class="foot">
+<div class="wrap">
+<ul>
+<li><a href="https://github.com/altzone/lanterne">Source code</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/LICENSE">MIT licence</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/CHANGELOG.md">Changelog</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/THIRD_PARTY_NOTICES.md">Third-party components</a></li>
+<li><a href="../../en/privacy/">Privacy</a></li>
+<li><a href="../../en/support/" aria-current="page">Support</a></li>
+</ul>
+<p>Lanterne is published by Altzone. Windows and Microsoft Store are trademarks of Microsoft. Nmap and Npcap belong to their respective authors. This site is not affiliated with any of them.</p>
+<p>This site sets no cookies, measures no audience and loads nothing from another domain.</p>
+</div>
+</footer>
+<script src="../../assets/site.js" defer></script>
+</body>
+</html>

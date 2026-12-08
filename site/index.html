@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanterne : scanner et inventaire du réseau local pour Windows</title>
+<meta name="description" content="Lanterne trouve tout ce qui est branché sur votre réseau local et dit ce que c&#x27;est. Un seul exécutable pour Windows 10 et 11, sans installation, sans télémétrie.">
+<link rel="canonical" href="https://lanterne.altzone.net/">
+<link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/">
+<link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/">
+<link rel="alternate" hreflang="x-default" href="https://lanterne.altzone.net/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lanterne">
+<meta property="og:title" content="Lanterne : scanner et inventaire du réseau local pour Windows">
+<meta property="og:description" content="Lanterne trouve tout ce qui est branché sur votre réseau local et dit ce que c&#x27;est. Un seul exécutable pour Windows 10 et 11, sans installation, sans télémétrie.">
+<meta property="og:url" content="https://lanterne.altzone.net/">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:image" content="https://lanterne.altzone.net/assets/og-fr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0f1218">
+<link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="top">
+<div class="wrap">
+<a class="brand" href="./"><img src="assets/icon-64.png" width="32" height="32" alt="">Lanterne</a>
+<nav aria-label="Navigation principale">
+<a href="#fonctions">Fonctions</a>
+<a href="#telecharger">Télécharger</a>
+<a href="support/">Assistance</a>
+<a class="lang" href="en/" lang="en" hreflang="en">English</a>
+<a href="https://github.com/altzone/lanterne">GitHub</a>
+<button class="theme" type="button" hidden data-light="Thème clair" data-dark="Thème sombre"></button>
+</nav>
+</div>
+</header>
+<main id="contenu">
+<section class="hero">
+<div class="wrap">
+<h1>Tout ce qui est branché sur votre réseau, et ce que c'est.</h1>
+<p class="lead">Lanterne trouve les ordinateurs, téléphones, imprimantes, caméras, box et objets connectés de votre réseau local. Pour chacun, il dit ce que c'est, qui l'a fabriqué et quels services il expose.</p>
+<div class="actions">
+<a class="btn btn-primary" data-store hidden>Obtenir dans le Microsoft Store</a>
+<a class="btn btn-primary" data-direct href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe"><span>Télécharger pour Windows<small>PC Intel ou AMD, le cas courant</small></span></a>
+<a class="btn" href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe"><span>Télécharger pour Windows ARM<small>PC Snapdragon</small></span></a>
+</div>
+<p class="note" data-store-note hidden>La version du Microsoft Store s'installe sans avertissement de Windows et se met à jour automatiquement.</p>
+<p class="note">Windows 10 ou 11. Un seul exécutable, rien à installer, aucun droit administrateur. <a href="#telecharger">Quel fichier choisir et ce que Windows demande au premier lancement</a>.</p>
+<figure class="wide">
+<a class="shot" href="img/fr/appareils-2040.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/appareils-680.webp 680w, img/fr/appareils-1360.webp 1360w, img/fr/appareils-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="img/fr/appareils-1360.png" width="1360" height="820" alt="Fenêtre de Lanterne après un scan : trente appareils listés avec nom, adresse IP, adresse MAC, constructeur, type, système, ports ouverts et latence." fetchpriority="high">
+</picture>
+</a>
+</figure>
+</div>
+</section>
+
+<section class="section" id="fonctions">
+<div class="wrap">
+<h2>Ce que fait Lanterne</h2>
+<p class="intro">Un scanner et un inventaire du réseau local, en français et en anglais. Les captures montrent le réseau de démonstration intégré : il se parcourt sans rien scanner, depuis la liste vide ou depuis Réglages → <em>Afficher le réseau de démonstration</em>.</p>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Trouver chaque appareil et le nommer</h3>
+<p>Lanterne balaie le réseau par ARP, ping et sondes TCP : un réseau de 254 adresses est parcouru en quelques secondes. Chaque appareil reçoit le nom de son constructeur, lu dans son adresse MAC.</p>
+<p>Les téléphones récents se présentent avec une <strong>adresse privée aléatoire</strong> : Lanterne la reconnaît et l'explique sur la fiche. Les <strong>machines virtuelles</strong> (VMware, Hyper-V, Proxmox, Docker…) sont signalées de la même façon.</p>
+<p class="proto">Plages libres : <code>192.168.1.0/24</code>, <code>10.0.0.1-50</code>, adresses isolées.</p>
+</div>
+<figure>
+<a class="shot" href="img/fr/mac-privee-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/mac-privee-panneau-460.webp 460w, img/fr/mac-privee-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="img/fr/mac-privee-panneau-920.png" width="460" height="739" alt="Fiche d&#x27;un iPhone : téléphone reconnu à 97 %, adresse MAC privée aléatoire expliquée, détecté par ARP, ICMP et TCP." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Dire ce que c'est</h3>
+<p>Routeur, switch, point d'accès, NAS, imprimante, caméra, téléphone, TV, console, onduleur, objet connecté… Chaque type est donné avec un <strong>indice de confiance</strong> et les indices retenus pour y arriver.</p>
+<p>Si Lanterne se trompe, corrigez le type à la main : la correction peut s'appliquer à tout un constructeur ou à un modèle.</p>
+</div>
+<figure>
+<a class="shot" href="img/fr/fiche-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/fiche-panneau-460.webp 460w, img/fr/fiche-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="img/fr/fiche-panneau-920.png" width="460" height="739" alt="Fiche du serveur SRV-AD01 : type Serveur à 100 %, constructeur Proxmox, système Windows Server 2022, adresse MAC de machine virtuelle, noms NetBIOS et DNS." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Lister les services</h3>
+<p>Lanterne relève les ports TCP ouverts, puis identifie activement ce qui répond : SSH, HTTP, SMB, RDP, bases de données, MQTT, RTSP, SIP, IPP…</p>
+<p>Trois profils de scan : <strong>rapide</strong>, <strong>standard</strong>, <strong>approfondi</strong>.</p>
+</div>
+<figure>
+<a class="shot" href="img/fr/services-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/services-panneau-460.webp 460w, img/fr/services-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="img/fr/services-panneau-920.png" width="460" height="739" alt="Onglet Services d&#x27;un serveur : DNS, Kerberos, LDAP avec son domaine, SMB avec version et signature exigée, LDAPS et RDP en TLS." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Auditer SSL et TLS</h3>
+<p>Pour chaque service chiffré : certificat, chaîne de confiance, concordance du nom, versions acceptées de SSL 2.0 à TLS 1.3, suites faibles, STARTTLS.</p>
+<p>Le résultat tient en une <strong>note de A à F</strong>, et l'écran Certificats dresse la liste de ceux qu'il faut renouveler.</p>
+</div>
+<figure>
+<a class="shot" href="img/fr/tls-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/tls-panneau-460.webp 460w, img/fr/tls-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="img/fr/tls-panneau-920.png" width="460" height="739" alt="Audit TLS du port 636 : note F, certificat expiré, TLS 1.0 et 1.1 acceptés, autorité non reconnue, détail du certificat et des protocoles." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+<figure class="wide">
+<a class="shot" href="img/fr/certificats-2040.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/certificats-680.webp 680w, img/fr/certificats-1360.webp 1360w, img/fr/certificats-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="img/fr/certificats-1360.png" width="1360" height="820" alt="Écran Certificats : sept certificats notés de B à F, avec hôte, sujet, émetteur, date d&#x27;expiration et constats." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Lire le SNMP et relever la topologie</h3>
+<p>En SNMP v1, v2c ou v3, Lanterne lit le système, les interfaces, les consommables d'imprimante et l'état des onduleurs. Les voisins <strong>LLDP et CDP</strong> donnent la topologie : sur quel port de quel switch chaque appareil est branché.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="img/fr/topologie-2040.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/topologie-680.webp 680w, img/fr/topologie-1360.webp 1360w, img/fr/topologie-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="img/fr/topologie-1360.png" width="1360" height="820" alt="Écran Topologie : voisins LLDP entre la passerelle, le switch et la borne Wi-Fi, puis les appareils rattachés à chaque port du switch avec leur VLAN." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Écouter les annonces</h3>
+<p>Beaucoup d'appareils se présentent d'eux-mêmes sur le réseau. Lanterne écoute mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, les annonces MikroTik, Ubiquiti, Hikvision, Dahua et TP-Link Kasa, et les demandes DHCP.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="img/fr/decouverte-2040.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/decouverte-680.webp 680w, img/fr/decouverte-1360.webp 1360w, img/fr/decouverte-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="img/fr/decouverte-1360.png" width="1360" height="820" alt="Écran Découverte : flux des annonces reçues, avec l&#x27;heure, le protocole, la source et le contenu, et la liste des protocoles pris en charge." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Interroger la box</h3>
+<p>Par UPnP IGD et NAT-PMP, Lanterne demande à la passerelle son adresse IP publique, l'état de la connexion et les <strong>redirections de ports actives</strong>.</p>
+<p>Il signale un routeur qui laisse n'importe quel appareil ouvrir un port vers Internet.</p>
+</div>
+<figure>
+<a class="shot" href="img/fr/passerelle-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/passerelle-panneau-460.webp 460w, img/fr/passerelle-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="img/fr/passerelle-panneau-920.png" width="460" height="739" alt="Onglet Internet de la passerelle : avertissement d&#x27;ouverture de ports à la demande, adresse IP publique, état de la connexion, débit, et redirections de ports." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Repérer les partages ouverts</h3>
+<p>Lanterne liste les partages Windows, Samba et Mac, et met en avant ceux qui se lisent <strong>sans mot de passe</strong>.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="img/fr/partages-2040.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/partages-680.webp 680w, img/fr/partages-1360.webp 1360w, img/fr/partages-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="img/fr/partages-1360.png" width="1360" height="820" alt="Écran Partages en thème clair : avertissement sur trois partages ouverts sans mot de passe, puis la liste des partages avec appareil, accès et origine de la liste." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Suivre le réseau dans le temps</h3>
+<p>Chaque scan est gardé dans l'historique, et deux scans se comparent entre eux. La <strong>surveillance</strong> relance un scan à intervalle régulier et envoie une notification Windows quand un appareil apparaît, disparaît ou change.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="img/fr/surveillance-2040.webp">
+<picture>
+<source type="image/webp" srcset="img/fr/surveillance-680.webp 680w, img/fr/surveillance-1360.webp 1360w, img/fr/surveillance-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="img/fr/surveillance-1360.png" width="1360" height="820" alt="Écran Surveillance continue : réseau et plage surveillés, intervalle de dix minutes, choix des notifications, liste des événements." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Agir et exporter</h3>
+<p>Depuis un appareil : ouvrir son interface web, le Bureau à distance ou SSH, lancer un ping continu, un traceroute, un Wake-on-LAN. L'inventaire s'exporte en CSV, en JSON et en rapport HTML imprimable.</p>
+</div>
+
+</article>
+
+<h3 id="protocoles">En résumé, pour les techniciens</h3>
+<dl class="ref">
+<div><dt>Détection des hôtes</dt><dd>ARP, ping, sondes TCP. Plages en CIDR, en intervalle ou adresse par adresse.</dd></div>
+<div><dt>Services</dt><dd>Ports TCP ouverts, puis identification active : SSH, HTTP, SMB, RDP, bases de données, MQTT, RTSP, SIP, IPP… Profils rapide, standard, approfondi.</dd></div>
+<div><dt>SSL / TLS</dt><dd>Certificat, chaîne de confiance, concordance du nom, SSL 2.0 à TLS 1.3, suites faibles, STARTTLS. Note de A à F.</dd></div>
+<div><dt>SNMP</dt><dd>v1, v2c, v3, en lecture seule (<code>GET</code>, <code>GETNEXT</code>, <code>GETBULK</code>) : système, interfaces, consommables d'imprimante, onduleurs, voisins LLDP et CDP.</dd></div>
+<div><dt>Annonces</dt><dd>mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.</dd></div>
+<div><dt>Passerelle</dt><dd>UPnP IGD et NAT-PMP : adresse IP publique, état de la connexion, redirections de ports.</dd></div>
+<div><dt>Partages</dt><dd>Windows, Samba et Mac ; repérage de ceux qui se lisent sans mot de passe.</dd></div>
+<div><dt>Suivi</dt><dd>Historique, comparaison de deux scans, surveillance périodique avec notification Windows.</dd></div>
+<div><dt>Actions et exports</dt><dd>Interface web, Bureau à distance, SSH, ping continu, traceroute, Wake-on-LAN ; CSV, JSON, rapport HTML imprimable.</dd></div>
+</dl>
+</div>
+</section>
+
+<section class="section" id="respect">
+<div class="wrap">
+<h2>Respect du réseau et de vos données</h2>
+<div class="cols">
+<div><h3>Lanterne ne fait que lire</h3><p>Il n'écrit sur aucun partage et ne modifie aucun réglage de routeur.</p></div>
+<div><h3>Aucune télémétrie</h3><p>Aucune mise à jour automatique, aucun appel à Internet. Tout reste dans un dossier de votre profil Windows.</p></div>
+<div><h3>Mots de passe chiffrés par Windows</h3><p>Les mots de passe enregistrés (compte des partages, SNMPv3) sont chiffrés par Windows (DPAPI). Les exports n'emportent ni communauté SNMP ni nom de compte.</p></div>
+<div><h3>Votre session Windows, sur les réseaux que vous maîtrisez</h3><p>Pour lister les partages, Lanterne utilise par défaut votre session Windows, auprès d'adresses privées seulement. Désactivez ce réglage sur un réseau que vous ne maîtrisez pas : hôtel, salon, réseau d'un client.</p></div>
+</div>
+<p class="callout">N'utilisez Lanterne que sur des réseaux que vous administrez ou pour lesquels vous avez une autorisation.</p>
+<p class="narrow dim" style="margin-top:1.5em">Le détail est dans la <a href="confidentialite/">politique de confidentialité</a> et dans la page <a href="https://github.com/altzone/lanterne/blob/main/docs/fonctionnement.md">Fonctionnement</a> de la documentation.</p>
+</div>
+</section>
+
+<section class="section" id="telecharger">
+<div class="wrap">
+<h2>Télécharger</h2>
+<p class="intro">Il n'y a rien à installer : lancez le fichier. Il faut Windows 10 ou 11 avec le moteur WebView2, présent d'origine sur Windows 11 et sur tout Windows 10 à jour. Aucun droit administrateur n'est nécessaire.</p>
+<table class="files">
+<thead><tr><th scope="col">Votre PC</th><th scope="col">Fichier</th></tr></thead>
+<tbody>
+<tr><td>Processeur Intel ou AMD (le cas le plus courant)</td><td><a href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe">Lanterne-amd64.exe</a></td></tr>
+<tr><td>Processeur ARM (Snapdragon)</td><td><a href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe">Lanterne-arm64.exe</a></td></tr>
+</tbody>
+</table>
+<h3>Au premier lancement, Windows pose deux questions</h3>
+<ol class="steps">
+<li><strong>« Windows a protégé votre ordinateur »</strong> : l'exécutable téléchargé ici n'est pas signé. Cliquez sur <em>Informations complémentaires</em>, puis sur <em>Exécuter quand même</em>.</li>
+<li><strong>Pare-feu</strong> : autorisez Lanterne sur les <strong>réseaux privés</strong>. Sinon, les réponses aux annonces (mDNS, SSDP, WS-Discovery…) n'arrivent pas.</li>
+</ol>
+<h3>Vérifier le fichier téléchargé</h3>
+<div class="narrow">
+<p>Les exécutables sont construits par GitHub à partir des sources du dépôt. Pour vérifier un fichier, comparez le résultat de cette commande PowerShell avec le fichier <a href="https://github.com/altzone/lanterne/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> de la même version :</p>
+<pre><code>Get-FileHash .\Lanterne-amd64.exe</code></pre>
+<p>Toutes les versions, leurs notes et leurs sommes de contrôle sont sur la <a href="https://github.com/altzone/lanterne/releases">page des versions</a>. Ce qui change d'une version à l'autre est dans le <a href="https://github.com/altzone/lanterne/blob/main/CHANGELOG.md">journal des versions</a>.</p>
+</div>
+</div>
+</section>
+
+<section class="section" id="outils">
+<div class="wrap">
+<h2>Outils facultatifs</h2>
+<p class="intro">Lanterne fonctionne entièrement seul. Deux outils, s'ils sont installés, ajoutent chacun une possibilité.</p>
+<div class="cols">
+<div><h3><a href="https://npcap.com/">Npcap</a></h3><p>Écoute de LLDP et CDP directement sur le câble, pour connaître le switch et le port sur lesquels le poste est branché.</p></div>
+<div><h3><a href="https://nmap.org/">Nmap</a></h3><p>Empreinte du système d'exploitation dans le profil approfondi.</p></div>
+</div>
+<p class="narrow" style="margin-top:1.5em">Réglages → Outils facultatifs ouvre leur page de téléchargement officielle. Lanterne ne les installe pas lui-même, et ce n'est pas un oubli : Npcap est gratuit jusqu'à 5 postes, mais sa licence interdit de le redistribuer et demande que chacun le télécharge soi-même.</p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<ul>
+<li><a href="https://github.com/altzone/lanterne">Code source</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/LICENSE">Licence MIT</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/CHANGELOG.md">Journal des versions</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/THIRD_PARTY_NOTICES.md">Composants tiers</a></li>
+<li><a href="confidentialite/">Confidentialité</a></li>
+<li><a href="support/">Assistance</a></li>
+</ul>
+<p>Lanterne est édité par Altzone. Windows et Microsoft Store sont des marques de Microsoft. Nmap et Npcap appartiennent à leurs auteurs respectifs. Ce site n'est affilié à aucun d'eux.</p>
+<p>Ce site ne dépose aucun cookie, ne mesure pas son audience et ne charge rien depuis un autre domaine.</p>
+</div>
+</footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

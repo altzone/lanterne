@@ -3,7 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
+    # Une correction du site ne relance pas les tests Windows.
+    paths-ignore: ['site/**']
   pull_request:
+    paths-ignore: ['site/**']
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,209 @@
+/* Site de Lanterne. Reprend la palette de l'application (frontend/src/styles.css) :
+   thème sombre par défaut, thème clair, une seule couleur d'accent ambre.
+   Polices du système uniquement : aucune ressource externe. */
+
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --page: 1120px;
+
+  color-scheme: dark;
+  --bg: #0f1218;
+  --surface: #161a22;
+  --surface-2: #1c212b;
+  --border: #262c38;
+  --border-strong: #353d4d;
+  --text: #e6e9ef;
+  --text-dim: #9aa3b2;
+  --accent: #f5a524;
+  --accent-hover: #ffb640;
+  --accent-text: #f7b84a;
+  --accent-soft: rgba(245, 165, 36, 0.13);
+  --on-accent: #1b1304;
+  --halo: rgba(245, 165, 36, 0.16);
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+
+/* Thème clair : réglage du système, sauf choix contraire par le bouton… */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #f3f4f7;
+    --border: #e1e4ea;
+    --border-strong: #c9ced8;
+    --text: #1a1f29;
+    --text-dim: #586172;
+    --accent: #f0a01c;
+    --accent-hover: #e39310;
+    --accent-text: #8a5200;
+    --accent-soft: rgba(240, 160, 28, 0.15);
+    --halo: rgba(240, 160, 28, 0.22);
+    --shadow: 0 18px 44px rgba(20, 28, 45, 0.18);
+  }
+}
+/* … ou choix explicite par le bouton. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f3f4f7;
+  --border: #e1e4ea;
+  --border-strong: #c9ced8;
+  --text: #1a1f29;
+  --text-dim: #586172;
+  --accent: #f0a01c;
+  --accent-hover: #e39310;
+  --accent-text: #8a5200;
+  --accent-soft: rgba(240, 160, 28, 0.15);
+  --halo: rgba(240, 160, 28, 0.22);
+  --shadow: 0 18px 44px rgba(20, 28, 45, 0.18);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 var(--font);
+  overflow-wrap: break-word;
+}
+
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent-text); text-underline-offset: 0.18em; }
+a:hover { color: var(--text); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+[hidden] { display: none !important; }
+
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 4.6vw + 0.6rem, 3.4rem); font-weight: 650; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 1.6vw + 1rem, 2.1rem); font-weight: 650; letter-spacing: -0.015em; }
+h3 { font-size: 1.2rem; font-weight: 650; }
+p { margin: 0 0 1em; }
+p:last-child { margin-bottom: 0; }
+code, kbd, pre { font-family: var(--mono); font-size: 0.9em; }
+code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0.08em 0.35em; }
+pre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.85em 1em; overflow-x: auto; margin: 0 0 1em; }
+pre code { background: none; border: 0; padding: 0; font-size: 1em; }
+
+.wrap { max-width: calc(var(--page) + 48px); margin: 0 auto; padding: 0 24px; }
+.dim { color: var(--text-dim); }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: var(--radius); z-index: 20; font-weight: 600; }
+.skip:focus { left: 8px; }
+
+/* En-tête */
+.top { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--border); }
+.top .wrap { display: flex; align-items: center; gap: 6px 18px; min-height: 60px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; font: 650 1.15rem var(--font-display); color: var(--text); text-decoration: none; margin-right: auto; }
+.brand img { width: 32px; height: 32px; }
+.top nav { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; font-size: 0.95rem; }
+.top nav a { color: var(--text-dim); text-decoration: none; padding: 6px 2px; }
+.top nav a:hover, .top nav a[aria-current="page"] { color: var(--text); }
+.top .lang { border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 4px 10px; color: var(--text); }
+.top .lang:hover { border-color: var(--accent); }
+.theme { background: none; border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); font: inherit; font-size: 0.95rem; padding: 4px 10px; cursor: pointer; }
+.theme:hover { border-color: var(--accent); }
+
+/* Boutons */
+.btn { display: inline-flex; align-items: center; gap: 0.5em; font-weight: 650; text-decoration: none; border-radius: var(--radius); padding: 0.7em 1.15em; border: 1px solid var(--border-strong); color: var(--text); background: var(--surface); line-height: 1.25; }
+.btn:hover { border-color: var(--accent); color: var(--text); }
+.btn small { font-weight: 400; display: block; font-size: 0.82rem; opacity: 0.85; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 1.6em 0 0.9em; }
+
+/* Accroche : la fenêtre de l'application, éclairée par le haut */
+.hero { padding: clamp(36px, 6vw, 72px) 0 0; background: radial-gradient(60% 420px at 50% 0, var(--halo), transparent 70%); }
+.hero .lead { font-size: clamp(1.05rem, 0.6vw + 0.95rem, 1.25rem); color: var(--text-dim); max-width: 44rem; margin-top: 1.1em; }
+.hero h1 { max-width: 18em; }
+.hero .note { font-size: 0.92rem; color: var(--text-dim); max-width: 44rem; }
+.hero .shot { margin-top: clamp(28px, 4vw, 48px); }
+
+/* Captures */
+.shot { display: block; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); background: #0f1218; cursor: zoom-in; }
+.shot img { width: 100%; }
+figure { margin: 0; }
+figcaption { font-size: 0.88rem; color: var(--text-dim); margin-top: 0.7em; }
+
+/* Sections */
+.section { padding: clamp(48px, 7vw, 88px) 0 0; }
+.section > .wrap > h2 { margin-bottom: 0.5em; }
+.section .intro { color: var(--text-dim); max-width: 46rem; margin-bottom: 2em; }
+
+.feature { display: grid; gap: 22px 48px; padding: 36px 0; border-top: 1px solid var(--border); }
+.feature .text { max-width: 40rem; }
+.feature h3 { margin-bottom: 0.5em; }
+.feature .text p { color: var(--text-dim); }
+.feature .text p strong { color: var(--text); font-weight: 600; }
+.feature .proto { font-size: 0.92rem; }
+@media (min-width: 900px) {
+  .feature-panel { grid-template-columns: minmax(0, 1fr) 460px; align-items: start; }
+  .feature-panel .text { padding-top: 8px; }
+  .feature-panel figure { max-width: 460px; }
+}
+.feature-panel figure { max-width: 460px; }
+
+/* Référence pour les techniciens */
+.ref { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); margin: 8px 0 0; }
+.ref div { display: grid; gap: 2px 24px; padding: 14px 20px; border-top: 1px solid var(--border); }
+.ref div:first-child { border-top: 0; }
+.ref dt { font-weight: 650; }
+.ref dd { margin: 0; color: var(--text-dim); }
+@media (min-width: 720px) { .ref div { grid-template-columns: 13.5rem minmax(0, 1fr); } }
+
+/* Engagements, deux colonnes de texte simple */
+.cols { display: grid; gap: 8px 48px; }
+@media (min-width: 800px) { .cols { grid-template-columns: 1fr 1fr; } }
+.cols > div { padding: 20px 0; border-top: 1px solid var(--border); }
+.cols h3 { margin-bottom: 0.4em; font-size: 1.08rem; }
+.cols p { color: var(--text-dim); }
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 0 var(--radius) var(--radius) 0; margin: 28px 0 0; max-width: 46rem; font-weight: 600; }
+
+/* Téléchargement */
+.files { width: 100%; border-collapse: collapse; margin: 0 0 1.5em; }
+.files th, .files td { text-align: left; padding: 12px 16px 12px 0; border-top: 1px solid var(--border); vertical-align: top; }
+.files thead th { border-top: 0; font-weight: 600; color: var(--text-dim); font-size: 0.92rem; }
+.files a { font-family: var(--mono); font-weight: 600; }
+.steps { padding-left: 1.3em; margin: 0 0 1.5em; max-width: 46rem; }
+.steps li { margin-bottom: 0.8em; padding-left: 0.3em; }
+.steps li::marker { color: var(--accent-text); font-weight: 700; }
+.narrow { max-width: 46rem; }
+
+/* Pages de texte (confidentialité, assistance) */
+.doc { padding: clamp(36px, 6vw, 64px) 0 0; }
+.doc .wrap { max-width: calc(46rem + 48px); }
+.doc h1 { font-size: clamp(1.8rem, 3vw + 1rem, 2.6rem); margin-bottom: 0.7em; }
+.doc h2 { font-size: 1.35rem; margin: 2em 0 0.6em; padding-top: 1.2em; border-top: 1px solid var(--border); }
+.doc h3 { margin: 1.6em 0 0.5em; }
+.doc ul, .doc ol { padding-left: 1.3em; }
+.doc li { margin-bottom: 0.5em; }
+.doc .toc { list-style: none; padding: 0; margin: 0 0 1em; }
+.doc .toc li { margin-bottom: 0.3em; }
+
+/* Pied de page */
+.foot { margin-top: clamp(56px, 8vw, 96px); border-top: 1px solid var(--border); padding: 32px 0 48px; font-size: 0.92rem; color: var(--text-dim); }
+.foot ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 0; margin: 0 0 1.4em; }
+.foot p { max-width: 52rem; }
+
+/* Agrandissement d'une capture */
+dialog.zoom { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
+dialog.zoom::backdrop { background: rgba(5, 7, 10, 0.85); }
+dialog.zoom img { max-width: 96vw; max-height: 92vh; width: auto; border-radius: var(--radius); cursor: zoom-out; }
+dialog.zoom form { text-align: right; margin-bottom: 6px; }
+dialog.zoom button { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); font: inherit; padding: 4px 12px; cursor: pointer; }
+
+@media (max-width: 480px) {
+  .wrap { padding: 0 16px; }
+  .btn { width: 100%; justify-content: center; text-align: center; }
+  .files th, .files td { display: block; padding: 4px 0; border: 0; }
+  .files thead { display: none; }
+  .files tr { display: block; padding: 12px 0; border-top: 1px solid var(--border); }
+}

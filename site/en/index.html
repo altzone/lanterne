@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanterne: local network scanner and inventory for Windows</title>
+<meta name="description" content="Lanterne finds everything connected to your local network and tells you what it is. A single executable for Windows 10 and 11, no installation, no telemetry.">
+<link rel="canonical" href="https://lanterne.altzone.net/en/">
+<link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/">
+<link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/">
+<link rel="alternate" hreflang="x-default" href="https://lanterne.altzone.net/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lanterne">
+<meta property="og:title" content="Lanterne: local network scanner and inventory for Windows">
+<meta property="og:description" content="Lanterne finds everything connected to your local network and tells you what it is. A single executable for Windows 10 and 11, no installation, no telemetry.">
+<meta property="og:url" content="https://lanterne.altzone.net/en/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:image" content="https://lanterne.altzone.net/assets/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0f1218">
+<link rel="icon" href="../assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../assets/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Skip to content</a>
+<header class="top">
+<div class="wrap">
+<a class="brand" href="../en/"><img src="../assets/icon-64.png" width="32" height="32" alt="">Lanterne</a>
+<nav aria-label="Main navigation">
+<a href="#features">Features</a>
+<a href="#download">Download</a>
+<a href="../en/support/">Support</a>
+<a class="lang" href="../" lang="fr" hreflang="fr">Français</a>
+<a href="https://github.com/altzone/lanterne">GitHub</a>
+<button class="theme" type="button" hidden data-light="Light theme" data-dark="Dark theme"></button>
+</nav>
+</div>
+</header>
+<main id="contenu">
+<section class="hero">
+<div class="wrap">
+<h1>Everything connected to your network, and what it is.</h1>
+<p class="lead">Lanterne finds the computers, phones, printers, cameras, routers and smart devices on your local network. For each one, it tells you what it is, who made it and which services it exposes.</p>
+<div class="actions">
+<a class="btn btn-primary" data-store hidden>Get it from the Microsoft Store</a>
+<a class="btn btn-primary" data-direct href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe"><span>Download for Windows<small>Intel or AMD PC, the usual case</small></span></a>
+<a class="btn" href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe"><span>Download for Windows on ARM<small>Snapdragon PC</small></span></a>
+</div>
+<p class="note" data-store-note hidden>The Microsoft Store version installs without a Windows warning and updates automatically.</p>
+<p class="note">Windows 10 or 11. A single executable, nothing to install, no administrator rights. <a href="#download">Which file to pick and what Windows asks on first launch</a>.</p>
+<figure class="wide">
+<a class="shot" href="../img/en/appareils-2040.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/appareils-680.webp 680w, ../img/en/appareils-1360.webp 1360w, ../img/en/appareils-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="../img/en/appareils-1360.png" width="1360" height="820" alt="Lanterne window after a scan: thirty devices listed with name, IP address, MAC address, vendor, type, system, open ports and latency." fetchpriority="high">
+</picture>
+</a>
+</figure>
+</div>
+</section>
+
+<section class="section" id="features">
+<div class="wrap">
+<h2>What Lanterne does</h2>
+<p class="intro">A scanner and inventory for the local network, in French and in English. The screenshots show the built-in demo network: you can browse it without scanning anything, from the empty device list or from Settings → <em>Show the demo network</em>.</p>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Find every device and name it</h3>
+<p>Lanterne sweeps the network with ARP, ping and TCP probes: a 254-address network takes a few seconds. Each device gets its vendor name, read from its MAC address.</p>
+<p>Recent phones show up with a <strong>private random address</strong>: Lanterne recognises it and explains it on the device panel. <strong>Virtual machines</strong> (VMware, Hyper-V, Proxmox, Docker…) are flagged the same way.</p>
+<p class="proto">Free-form ranges: <code>192.168.1.0/24</code>, <code>10.0.0.1-50</code>, single addresses.</p>
+</div>
+<figure>
+<a class="shot" href="../img/en/mac-privee-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/mac-privee-panneau-460.webp 460w, ../img/en/mac-privee-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="../img/en/mac-privee-panneau-920.png" width="460" height="739" alt="Device panel of an iPhone: recognised as a phone at 97%, private random MAC address explained, detected by ARP, ICMP and TCP." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Tell what it is</h3>
+<p>Router, switch, access point, NAS, printer, camera, phone, TV, console, UPS, smart device… Each type comes with a <strong>confidence score</strong> and the clues that led to it.</p>
+<p>If Lanterne gets it wrong, correct the type by hand: the correction can apply to a whole vendor or model.</p>
+</div>
+<figure>
+<a class="shot" href="../img/en/fiche-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/fiche-panneau-460.webp 460w, ../img/en/fiche-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="../img/en/fiche-panneau-920.png" width="460" height="739" alt="Device panel of the server SRV-AD01: type Server at 100%, vendor Proxmox, system Windows Server 2022, virtual machine MAC address, NetBIOS and DNS names." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>List the services</h3>
+<p>Lanterne records the open TCP ports, then actively identifies what answers: SSH, HTTP, SMB, RDP, databases, MQTT, RTSP, SIP, IPP…</p>
+<p>Three scan profiles: <strong>quick</strong>, <strong>standard</strong>, <strong>deep</strong>.</p>
+</div>
+<figure>
+<a class="shot" href="../img/en/services-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/services-panneau-460.webp 460w, ../img/en/services-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="../img/en/services-panneau-920.png" width="460" height="739" alt="Services tab of a server: DNS, Kerberos, LDAP with its domain, SMB with version and signing required, LDAPS and RDP over TLS." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Audit SSL and TLS</h3>
+<p>For each encrypted service: certificate, chain of trust, name match, accepted versions from SSL 2.0 to TLS 1.3, weak suites, STARTTLS.</p>
+<p>The result is a <strong>grade from A to F</strong>, and the Certificates screen lists the ones that need renewing.</p>
+</div>
+<figure>
+<a class="shot" href="../img/en/tls-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/tls-panneau-460.webp 460w, ../img/en/tls-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="../img/en/tls-panneau-920.png" width="460" height="739" alt="TLS audit of port 636: grade F, expired certificate, TLS 1.0 and 1.1 accepted, unrecognised authority, certificate and protocol details." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+<figure class="wide">
+<a class="shot" href="../img/en/certificats-2040.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/certificats-680.webp 680w, ../img/en/certificats-1360.webp 1360w, ../img/en/certificats-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="../img/en/certificats-1360.png" width="1360" height="820" alt="Certificates screen: seven certificates graded B to F, with host, subject, issuer, expiry date and findings." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Read SNMP and map the topology</h3>
+<p>Over SNMP v1, v2c or v3, Lanterne reads the system, the interfaces, printer supplies and UPS status. <strong>LLDP and CDP</strong> neighbours give the topology: which port of which switch each device is plugged into.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/topologie-2040.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/topologie-680.webp 680w, ../img/en/topologie-1360.webp 1360w, ../img/en/topologie-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="../img/en/topologie-1360.png" width="1360" height="820" alt="Topology screen: LLDP neighbours between the gateway, the switch and the Wi-Fi access point, then the devices attached to each switch port with their VLAN." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Listen to announcements</h3>
+<p>Many devices introduce themselves on the network. Lanterne listens to mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, announcements from MikroTik, Ubiquiti, Hikvision, Dahua and TP-Link Kasa, and DHCP requests.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/decouverte-2040.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/decouverte-680.webp 680w, ../img/en/decouverte-1360.webp 1360w, ../img/en/decouverte-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="../img/en/decouverte-1360.png" width="1360" height="820" alt="Discovery screen: feed of received announcements with time, protocol, source and content, and the list of supported protocols." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature feature-panel">
+<div class="text">
+<h3>Query the router</h3>
+<p>Over UPnP IGD and NAT-PMP, Lanterne asks the gateway for its public IP address, the connection status and the <strong>active port forwards</strong>.</p>
+<p>It flags a router that lets any device open a port to the Internet.</p>
+</div>
+<figure>
+<a class="shot" href="../img/en/passerelle-panneau-920.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/passerelle-panneau-460.webp 460w, ../img/en/passerelle-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<img src="../img/en/passerelle-panneau-920.png" width="460" height="739" alt="Internet tab of the gateway: warning that on-demand port opening is enabled, public IP address, connection status, rate, and port forwards." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Spot open shares</h3>
+<p>Lanterne lists Windows, Samba and Mac shares, and highlights those that can be read <strong>without a password</strong>.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/partages-2040.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/partages-680.webp 680w, ../img/en/partages-1360.webp 1360w, ../img/en/partages-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="../img/en/partages-1360.png" width="1360" height="820" alt="Shares screen in the light theme: warning about three shares open without a password, then the list of shares with device, access and how the list was obtained." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Follow the network over time</h3>
+<p>Every scan is kept in the history, and any two scans can be compared. <strong>Monitoring</strong> runs a scan at regular intervals and sends a Windows notification when a device appears, disappears or changes.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/surveillance-2040.webp">
+<picture>
+<source type="image/webp" srcset="../img/en/surveillance-680.webp 680w, ../img/en/surveillance-1360.webp 1360w, ../img/en/surveillance-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<img src="../img/en/surveillance-1360.png" width="1360" height="820" alt="Continuous monitoring screen: monitored network and range, ten-minute interval, notification choices, list of events." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+<article class="feature">
+<div class="text">
+<h3>Act and export</h3>
+<p>From a device: open its web interface, Remote Desktop or SSH, start a continuous ping, a traceroute, a Wake-on-LAN. The inventory exports to CSV, JSON and a printable HTML report.</p>
+</div>
+
+</article>
+
+<h3 id="protocols">In short, for technicians</h3>
+<dl class="ref">
+<div><dt>Host detection</dt><dd>ARP, ping, TCP probes. Ranges as CIDR, as an interval or address by address.</dd></div>
+<div><dt>Services</dt><dd>Open TCP ports, then active identification: SSH, HTTP, SMB, RDP, databases, MQTT, RTSP, SIP, IPP… Quick, standard and deep profiles.</dd></div>
+<div><dt>SSL / TLS</dt><dd>Certificate, chain of trust, name match, SSL 2.0 to TLS 1.3, weak suites, STARTTLS. Grade from A to F.</dd></div>
+<div><dt>SNMP</dt><dd>v1, v2c, v3, read-only (<code>GET</code>, <code>GETNEXT</code>, <code>GETBULK</code>): system, interfaces, printer supplies, UPS, LLDP and CDP neighbours.</dd></div>
+<div><dt>Announcements</dt><dd>mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.</dd></div>
+<div><dt>Gateway</dt><dd>UPnP IGD and NAT-PMP: public IP address, connection status, port forwards.</dd></div>
+<div><dt>Shares</dt><dd>Windows, Samba and Mac; flags those readable without a password.</dd></div>
+<div><dt>Tracking</dt><dd>History, comparison of two scans, periodic monitoring with Windows notifications.</dd></div>
+<div><dt>Actions and exports</dt><dd>Web interface, Remote Desktop, SSH, continuous ping, traceroute, Wake-on-LAN; CSV, JSON, printable HTML report.</dd></div>
+</dl>
+</div>
+</section>
+
+<section class="section" id="respect">
+<div class="wrap">
+<h2>Respect for your network and your data</h2>
+<div class="cols">
+<div><h3>Lanterne only reads</h3><p>It writes to no share and changes no router setting.</p></div>
+<div><h3>No telemetry</h3><p>No automatic update, no call to the Internet. Everything stays in a folder of your Windows profile.</p></div>
+<div><h3>Passwords encrypted by Windows</h3><p>Saved passwords (share account, SNMPv3) are encrypted by Windows (DPAPI). Exports carry neither SNMP community nor account name.</p></div>
+<div><h3>Your Windows session, on networks you control</h3><p>To list shares, Lanterne uses your Windows session by default, with private addresses only. Turn this setting off on a network you do not control: a hotel, a trade show, a customer's network.</p></div>
+</div>
+<p class="callout">Only use Lanterne on networks you administer or are authorised to test.</p>
+<p class="narrow dim" style="margin-top:1.5em">Details are in the <a href="privacy/">privacy policy</a> and in the <a href="https://github.com/altzone/lanterne/blob/main/docs/how-it-works.md">How it works</a> page of the documentation.</p>
+</div>
+</section>
+
+<section class="section" id="download">
+<div class="wrap">
+<h2>Download</h2>
+<p class="intro">There is nothing to install: just run the file. It needs Windows 10 or 11 with the WebView2 runtime, which ships with Windows 11 and with any up-to-date Windows 10. No administrator rights are required.</p>
+<table class="files">
+<thead><tr><th scope="col">Your PC</th><th scope="col">File</th></tr></thead>
+<tbody>
+<tr><td>Intel or AMD processor (the usual case)</td><td><a href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe">Lanterne-amd64.exe</a></td></tr>
+<tr><td>ARM processor (Snapdragon)</td><td><a href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe">Lanterne-arm64.exe</a></td></tr>
+</tbody>
+</table>
+<h3>On first launch, Windows asks two questions</h3>
+<ol class="steps">
+<li><strong>"Windows protected your PC"</strong>: the executable downloaded here is not signed. Click <em>More info</em>, then <em>Run anyway</em>.</li>
+<li><strong>Firewall</strong>: allow Lanterne on <strong>private networks</strong>. Otherwise, replies to discovery queries (mDNS, SSDP, WS-Discovery…) never arrive.</li>
+</ol>
+<h3>Check the downloaded file</h3>
+<div class="narrow">
+<p>The executables are built by GitHub from the sources of the repository. To check a file, compare the output of this PowerShell command with the <a href="https://github.com/altzone/lanterne/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> file of the same version:</p>
+<pre><code>Get-FileHash .\Lanterne-amd64.exe</code></pre>
+<p>Every version, with its notes and checksums, is on the <a href="https://github.com/altzone/lanterne/releases">releases page</a>. What changes from one version to the next is in the <a href="https://github.com/altzone/lanterne/blob/main/CHANGELOG.md">changelog</a>.</p>
+</div>
+</div>
+</section>
+
+<section class="section" id="tools">
+<div class="wrap">
+<h2>Optional tools</h2>
+<p class="intro">Lanterne works fully on its own. Two tools, if installed, each add one capability.</p>
+<div class="cols">
+<div><h3><a href="https://npcap.com/">Npcap</a></h3><p>Listening to LLDP and CDP directly on the wire, to learn which switch and port the computer is plugged into.</p></div>
+<div><h3><a href="https://nmap.org/">Nmap</a></h3><p>Operating-system fingerprinting in the deep profile.</p></div>
+</div>
+<p class="narrow" style="margin-top:1.5em">Settings → Optional tools opens their official download pages. Lanterne does not install them itself, on purpose: Npcap is free of charge for up to 5 computers, but its licence forbids redistribution and asks that everyone download it themselves.</p>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="wrap">
+<ul>
+<li><a href="https://github.com/altzone/lanterne">Source code</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/LICENSE">MIT licence</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/CHANGELOG.md">Changelog</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/THIRD_PARTY_NOTICES.md">Third-party components</a></li>
+<li><a href="../en/privacy/">Privacy</a></li>
+<li><a href="../en/support/">Support</a></li>
+</ul>
+<p>Lanterne is published by Altzone. Windows and Microsoft Store are trademarks of Microsoft. Nmap and Npcap belong to their respective authors. This site is not affiliated with any of them.</p>
+<p>This site sets no cookies, measures no audience and loads nothing from another domain.</p>
+</div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

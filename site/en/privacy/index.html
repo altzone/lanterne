@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanterne privacy policy</title>
+<meta name="description" content="Lanterne collects no data and sends none: what it does on the network, what it stores on your computer, what you choose to share.">
+<link rel="canonical" href="https://lanterne.altzone.net/en/privacy/">
+<link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/confidentialite/">
+<link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/privacy/">
+<link rel="alternate" hreflang="x-default" href="https://lanterne.altzone.net/confidentialite/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Lanterne">
+<meta property="og:title" content="Lanterne privacy policy">
+<meta property="og:description" content="Lanterne collects no data and sends none: what it does on the network, what it stores on your computer, what you choose to share.">
+<meta property="og:url" content="https://lanterne.altzone.net/en/privacy/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:image" content="https://lanterne.altzone.net/assets/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0f1218">
+<link rel="icon" href="../../assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/icon-180.png">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Skip to content</a>
+<header class="top">
+<div class="wrap">
+<a class="brand" href="../../en/"><img src="../../assets/icon-64.png" width="32" height="32" alt="">Lanterne</a>
+<nav aria-label="Main navigation">
+<a href="../../en/#features">Features</a>
+<a href="../../en/#download">Download</a>
+<a href="../../en/support/">Support</a>
+<a class="lang" href="../../confidentialite/" lang="fr" hreflang="fr">Français</a>
+<a href="https://github.com/altzone/lanterne">GitHub</a>
+<button class="theme" type="button" hidden data-light="Light theme" data-dark="Dark theme"></button>
+</nav>
+</div>
+</header>
+<main id="contenu">
+<article class="doc">
+<div class="wrap">
+<h1>Privacy policy</h1>
+<p>Lanterne runs entirely on your computer. It builds an inventory of the devices on your local network.</p>
+<p><strong>Lanterne collects no data and sends none to its author or to any third party.</strong> It contains no telemetry, no advertising, no user account, no self-update mechanism, and it calls no server on the Internet.</p>
+<h2>What Lanterne does on the network</h2>
+<p>To find and describe devices, Lanterne queries the addresses of the network you ask it to scan (by default, your local network): ARP, ping, port checks, announcement protocols (mDNS, SSDP, NetBIOS, WS-Discovery…), SNMP, share listing, questions to your router. These exchanges stay between your computer and those devices.</p>
+<p>To learn device names, Lanterne asks Windows to resolve their addresses (reverse DNS). These queries go to the DNS server configured on your computer, which is usually your router.</p>
+<h2>What Lanterne stores</h2>
+<p>Scan results, the list of known devices, your settings and the names or notes you give to devices are stored in Lanterne's data folder, on your computer, and nowhere else. Passwords you enter (account for shares, SNMPv3) are encrypted there by Windows (DPAPI); SNMP v1/v2c community strings are stored in clear text.</p>
+<p>Uninstalling Lanterne (Microsoft Store version) deletes this folder. With the standalone executable, delete <code>%AppData%\Lanterne</code>.</p>
+<h2>What you choose to share</h2>
+<p>Exports (CSV, JSON, HTML), the diagnostic report and a device's "anonymised fingerprint" are files or texts that you create yourself: they leave your computer only if you send them. Exports do not contain the credentials Lanterne uses to query devices (password, SNMP community string, account name). Read them before sharing: an export describes your network.</p>
+<h2>Contact</h2>
+<p>For any question, open an issue on the <a href="https://github.com/altzone/lanterne/issues">project page</a>.</p>
+</div>
+</article>
+</main>
+<footer class="foot">
+<div class="wrap">
+<ul>
+<li><a href="https://github.com/altzone/lanterne">Source code</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/LICENSE">MIT licence</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/CHANGELOG.md">Changelog</a></li>
+<li><a href="https://github.com/altzone/lanterne/blob/main/THIRD_PARTY_NOTICES.md">Third-party components</a></li>
+<li><a href="../../en/privacy/" aria-current="page">Privacy</a></li>
+<li><a href="../../en/support/">Support</a></li>
+</ul>
+<p>Lanterne is published by Altzone. Windows and Microsoft Store are trademarks of Microsoft. Nmap and Npcap belong to their respective authors. This site is not affiliated with any of them.</p>
+<p>This site sets no cookies, measures no audience and loads nothing from another domain.</p>
+</div>
+</footer>
+<script src="../../assets/site.js" defer></script>
+</body>
+</html>

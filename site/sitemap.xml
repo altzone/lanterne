@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://lanterne.altzone.net/</loc><xhtml:link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/"/><xhtml:link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/"/></url>
+  <url><loc>https://lanterne.altzone.net/en/</loc><xhtml:link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/"/><xhtml:link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/"/></url>
+  <url><loc>https://lanterne.altzone.net/confidentialite/</loc><xhtml:link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/confidentialite/"/><xhtml:link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/privacy/"/></url>
+  <url><loc>https://lanterne.altzone.net/en/privacy/</loc><xhtml:link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/confidentialite/"/><xhtml:link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/privacy/"/></url>
+  <url><loc>https://lanterne.altzone.net/support/</loc><xhtml:link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/support/"/><xhtml:link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/support/"/></url>
+  <url><loc>https://lanterne.altzone.net/en/support/</loc><xhtml:link rel="alternate" hreflang="fr" href="https://lanterne.altzone.net/support/"/><xhtml:link rel="alternate" hreflang="en" href="https://lanterne.altzone.net/en/support/"/></url>
+</urlset>
