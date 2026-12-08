@@ -43,6 +43,27 @@
     });
   }
 
+  // Plan d'adressage de l'accroche : survoler une case affiche l'appareil.
+  var cells = document.querySelector('.plan .cells');
+  var readout = document.querySelector('.plan .readout');
+  if (cells && readout) {
+    var hot = null;
+    var esc = function (s) { var d = document.createElement('span'); d.textContent = s; return d.innerHTML; };
+    var show = function (c) {
+      if (hot) hot.classList.remove('hot');
+      hot = c;
+      if (!c) { readout.innerHTML = readout.dataset.idle; return; }
+      c.classList.add('hot');
+      var t = c.dataset.t ? '<span>' + esc(c.dataset.t) + '</span>' : '';
+      readout.innerHTML = '<span class="ip">' + esc(c.dataset.ip) + '</span><strong>' + esc(c.dataset.n) + '</strong>' + t;
+    };
+    cells.addEventListener('pointerover', function (e) {
+      var c = e.target.closest('.c[data-ip]');
+      if (c) show(c);
+    });
+    cells.addEventListener('pointerleave', function () { show(null); });
+  }
+
   // Agrandir une capture sur place ; sans JavaScript, le lien ouvre l'image.
   if (window.HTMLDialogElement) {
     var dlg = document.createElement('dialog');

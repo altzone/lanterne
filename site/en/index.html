@@ -44,7 +44,8 @@
 </header>
 <main id="contenu">
 <section class="hero">
-<div class="wrap">
+<div class="wrap hero-grid">
+<div class="hero-text">
 <h1>Everything connected to your network, and what it is.</h1>
 <p class="lead">Lanterne finds the computers, phones, printers, cameras, routers and smart devices on your local network. For each one, it tells you what it is, who made it and which services it exposes.</p>
 <div class="actions">
@@ -54,11 +55,35 @@
 </div>
 <p class="note">The Microsoft Store version installs without a Windows warning or a firewall prompt, and updates automatically. It is the same application; “Lan-terne” is its name in the Store.</p>
 <p class="note">Windows 10 or 11, no administrator rights. The direct download is a single executable, with no installer. <a href="#download">Which file to pick and what Windows asks on first launch</a>.</p>
+</div>
+<figure class="plan">
+<div class="cells" role="img" aria-label="Address plan of the demo network: 29 addresses in use out of 254, in 192.168.1.0/24.">
+<i class="c x" style="--d:0ms" data-ip="192.168.1.0" data-n="network"></i><i class="c on gw" style="--d:5ms" data-ip="192.168.1.1" data-n="gw-bureau" data-t="Router, MikroTik"></i><i class="c on" style="--d:10ms" data-ip="192.168.1.2" data-n="sw-baie" data-t="Switch, MikroTik"></i><i class="c on" style="--d:15ms" data-ip="192.168.1.3" data-n="ap-etage" data-t="Access point, Ubiquiti"></i><i class="c" style="--d:20ms"></i><i class="c on" style="--d:25ms" data-ip="192.168.1.5" data-n="NAS-BUREAU" data-t="NAS, Synology"></i><i class="c on" style="--d:30ms" data-ip="192.168.1.6" data-n="pve1.lan" data-t="Server, Supermicro"></i><i class="c on" style="--d:35ms" data-ip="192.168.1.7" data-n="SRV-AD01" data-t="Server, Proxmox"></i><i class="c on" style="--d:40ms" data-ip="192.168.1.8" data-n="docker01.lan" data-t="Server, Proxmox"></i><i class="c" style="--d:45ms"></i><i class="c on" style="--d:50ms" data-ip="192.168.1.10" data-n="NPI8D11C2" data-t="Printer, HP"></i><i class="c on" style="--d:55ms" data-ip="192.168.1.11" data-n="BRW30055CA74419" data-t="Printer, Brother"></i><i class="c" style="--d:60ms"></i><i class="c" style="--d:65ms"></i><i class="c" style="--d:70ms"></i><i class="c" style="--d:75ms"></i>
+<i class="c" style="--d:80ms"></i><i class="c" style="--d:85ms"></i><i class="c" style="--d:90ms"></i><i class="c" style="--d:95ms"></i><i class="c on" style="--d:100ms" data-ip="192.168.1.20" data-n="DESKTOP-7K2QH1P" data-t="Computer, Dell"></i><i class="c on" style="--d:105ms" data-ip="192.168.1.21" data-n="LAPTOP-R3M9XQ2" data-t="Computer, Intel"></i><i class="c on" style="--d:110ms" data-ip="192.168.1.22" data-n="MacBook-Pro-de-Claire" data-t="Computer, Apple"></i><i class="c" style="--d:115ms"></i><i class="c" style="--d:120ms"></i><i class="c" style="--d:125ms"></i><i class="c" style="--d:130ms"></i><i class="c" style="--d:135ms"></i><i class="c" style="--d:140ms"></i><i class="c" style="--d:145ms"></i><i class="c on" style="--d:150ms" data-ip="192.168.1.30" data-n="iPhone-de-Marie.lan" data-t="Phone"></i><i class="c on" style="--d:155ms" data-ip="192.168.1.31" data-n="Galaxy-S23.lan" data-t="Phone"></i>
+<i class="c on" style="--d:160ms" data-ip="192.168.1.32" data-n="iPad-Salon" data-t="Tablet, Apple"></i><i class="c on" style="--d:165ms" data-ip="192.168.1.33" data-n="no name" data-t="Phone"></i><i class="c" style="--d:170ms"></i><i class="c" style="--d:175ms"></i><i class="c" style="--d:180ms"></i><i class="c" style="--d:185ms"></i><i class="c" style="--d:190ms"></i><i class="c" style="--d:195ms"></i><i class="c on" style="--d:200ms" data-ip="192.168.1.40" data-n="LGwebOSTV.lan" data-t="TV / media, LG"></i><i class="c on" style="--d:205ms" data-ip="192.168.1.41" data-n="Chromecast-Ultra-2f1a" data-t="TV / media, Google"></i><i class="c on" style="--d:210ms" data-ip="192.168.1.42" data-n="Accueil" data-t="Speaker, Sonos"></i><i class="c on" style="--d:215ms" data-ip="192.168.1.43" data-n="PS5-4E1.lan" data-t="Game console, Sony PlayStation"></i><i class="c" style="--d:220ms"></i><i class="c" style="--d:225ms"></i><i class="c" style="--d:230ms"></i><i class="c" style="--d:235ms"></i>
+<i class="c" style="--d:240ms"></i><i class="c" style="--d:245ms"></i><i class="c on" style="--d:250ms" data-ip="192.168.1.50" data-n="cam-entree" data-t="Camera, Hikvision"></i><i class="c on" style="--d:255ms" data-ip="192.168.1.51" data-n="cam-parking.lan" data-t="Camera, Reolink"></i><i class="c" style="--d:260ms"></i><i class="c" style="--d:265ms"></i><i class="c" style="--d:270ms"></i><i class="c" style="--d:275ms"></i><i class="c" style="--d:280ms"></i><i class="c" style="--d:285ms"></i><i class="c" style="--d:290ms"></i><i class="c" style="--d:295ms"></i><i class="c on" style="--d:300ms" data-ip="192.168.1.60" data-n="shellyplus1pm-a8032ab71c40" data-t="IoT device, Espressif"></i><i class="c on" style="--d:305ms" data-ip="192.168.1.61" data-n="Hue Bridge" data-t="IoT device, Philips Hue"></i><i class="c on" style="--d:310ms" data-ip="192.168.1.62" data-n="tasmota-6D059C-1436.lan" data-t="IoT device, Espressif"></i><i class="c" style="--d:315ms"></i>
+<i class="c" style="--d:320ms"></i><i class="c" style="--d:325ms"></i><i class="c" style="--d:330ms"></i><i class="c" style="--d:335ms"></i><i class="c" style="--d:340ms"></i><i class="c" style="--d:345ms"></i><i class="c on" style="--d:350ms" data-ip="192.168.1.70" data-n="SIP-T46S" data-t="IP telephony, Yealink"></i><i class="c" style="--d:355ms"></i><i class="c" style="--d:360ms"></i><i class="c" style="--d:365ms"></i><i class="c" style="--d:370ms"></i><i class="c" style="--d:375ms"></i><i class="c" style="--d:380ms"></i><i class="c" style="--d:385ms"></i><i class="c" style="--d:390ms"></i><i class="c" style="--d:395ms"></i>
+<i class="c on" style="--d:400ms" data-ip="192.168.1.80" data-n="ups-baie" data-t="UPS, APC"></i><i class="c" style="--d:405ms"></i><i class="c" style="--d:410ms"></i><i class="c" style="--d:415ms"></i><i class="c" style="--d:420ms"></i><i class="c" style="--d:425ms"></i><i class="c" style="--d:430ms"></i><i class="c" style="--d:435ms"></i><i class="c" style="--d:440ms"></i><i class="c" style="--d:445ms"></i><i class="c on" style="--d:450ms" data-ip="192.168.1.90" data-n="pihole" data-t="Computer, Raspberry Pi"></i><i class="c" style="--d:455ms"></i><i class="c" style="--d:460ms"></i><i class="c" style="--d:465ms"></i><i class="c" style="--d:470ms"></i><i class="c" style="--d:475ms"></i>
+<i class="c" style="--d:480ms"></i><i class="c" style="--d:485ms"></i><i class="c" style="--d:490ms"></i><i class="c" style="--d:495ms"></i><i class="c me" style="--d:500ms" data-ip="192.168.1.100" data-n="this PC" data-t="The PC running the scan"></i><i class="c" style="--d:505ms"></i><i class="c" style="--d:510ms"></i><i class="c" style="--d:515ms"></i><i class="c" style="--d:520ms"></i><i class="c" style="--d:525ms"></i><i class="c" style="--d:530ms"></i><i class="c" style="--d:535ms"></i><i class="c" style="--d:540ms"></i><i class="c" style="--d:545ms"></i><i class="c" style="--d:550ms"></i><i class="c" style="--d:555ms"></i>
+<i class="c" style="--d:560ms"></i><i class="c" style="--d:565ms"></i><i class="c" style="--d:570ms"></i><i class="c" style="--d:575ms"></i><i class="c" style="--d:580ms"></i><i class="c" style="--d:585ms"></i><i class="c" style="--d:590ms"></i><i class="c" style="--d:595ms"></i><i class="c" style="--d:600ms"></i><i class="c" style="--d:605ms"></i><i class="c" style="--d:610ms"></i><i class="c" style="--d:615ms"></i><i class="c" style="--d:620ms"></i><i class="c" style="--d:625ms"></i><i class="c" style="--d:630ms"></i><i class="c" style="--d:635ms"></i>
+<i class="c" style="--d:640ms"></i><i class="c" style="--d:645ms"></i><i class="c" style="--d:650ms"></i><i class="c" style="--d:655ms"></i><i class="c" style="--d:660ms"></i><i class="c" style="--d:665ms"></i><i class="c" style="--d:670ms"></i><i class="c" style="--d:675ms"></i><i class="c" style="--d:680ms"></i><i class="c" style="--d:685ms"></i><i class="c" style="--d:690ms"></i><i class="c" style="--d:695ms"></i><i class="c" style="--d:700ms"></i><i class="c" style="--d:705ms"></i><i class="c" style="--d:710ms"></i><i class="c" style="--d:715ms"></i>
+<i class="c" style="--d:720ms"></i><i class="c" style="--d:725ms"></i><i class="c" style="--d:730ms"></i><i class="c" style="--d:735ms"></i><i class="c" style="--d:740ms"></i><i class="c" style="--d:745ms"></i><i class="c" style="--d:750ms"></i><i class="c" style="--d:755ms"></i><i class="c" style="--d:760ms"></i><i class="c" style="--d:765ms"></i><i class="c" style="--d:770ms"></i><i class="c" style="--d:775ms"></i><i class="c" style="--d:780ms"></i><i class="c" style="--d:785ms"></i><i class="c" style="--d:790ms"></i><i class="c" style="--d:795ms"></i>
+<i class="c" style="--d:800ms"></i><i class="c" style="--d:805ms"></i><i class="c" style="--d:810ms"></i><i class="c" style="--d:815ms"></i><i class="c" style="--d:820ms"></i><i class="c" style="--d:825ms"></i><i class="c" style="--d:830ms"></i><i class="c" style="--d:835ms"></i><i class="c" style="--d:840ms"></i><i class="c" style="--d:845ms"></i><i class="c" style="--d:850ms"></i><i class="c" style="--d:855ms"></i><i class="c" style="--d:860ms"></i><i class="c" style="--d:865ms"></i><i class="c" style="--d:870ms"></i><i class="c" style="--d:875ms"></i>
+<i class="c" style="--d:880ms"></i><i class="c" style="--d:885ms"></i><i class="c" style="--d:890ms"></i><i class="c" style="--d:895ms"></i><i class="c" style="--d:900ms"></i><i class="c" style="--d:905ms"></i><i class="c" style="--d:910ms"></i><i class="c" style="--d:915ms"></i><i class="c" style="--d:920ms"></i><i class="c" style="--d:925ms"></i><i class="c" style="--d:930ms"></i><i class="c" style="--d:935ms"></i><i class="c" style="--d:940ms"></i><i class="c" style="--d:945ms"></i><i class="c" style="--d:950ms"></i><i class="c" style="--d:955ms"></i>
+<i class="c" style="--d:960ms"></i><i class="c" style="--d:965ms"></i><i class="c" style="--d:970ms"></i><i class="c" style="--d:975ms"></i><i class="c" style="--d:980ms"></i><i class="c" style="--d:985ms"></i><i class="c" style="--d:990ms"></i><i class="c" style="--d:995ms"></i><i class="c" style="--d:1000ms"></i><i class="c" style="--d:1005ms"></i><i class="c" style="--d:1010ms"></i><i class="c" style="--d:1015ms"></i><i class="c" style="--d:1020ms"></i><i class="c" style="--d:1025ms"></i><i class="c" style="--d:1030ms"></i><i class="c" style="--d:1035ms"></i>
+<i class="c" style="--d:1040ms"></i><i class="c" style="--d:1045ms"></i><i class="c" style="--d:1050ms"></i><i class="c" style="--d:1055ms"></i><i class="c" style="--d:1060ms"></i><i class="c" style="--d:1065ms"></i><i class="c" style="--d:1070ms"></i><i class="c" style="--d:1075ms"></i><i class="c" style="--d:1080ms"></i><i class="c" style="--d:1085ms"></i><i class="c" style="--d:1090ms"></i><i class="c" style="--d:1095ms"></i><i class="c" style="--d:1100ms"></i><i class="c" style="--d:1105ms"></i><i class="c" style="--d:1110ms"></i><i class="c" style="--d:1115ms"></i>
+<i class="c" style="--d:1120ms"></i><i class="c" style="--d:1125ms"></i><i class="c" style="--d:1130ms"></i><i class="c" style="--d:1135ms"></i><i class="c" style="--d:1140ms"></i><i class="c" style="--d:1145ms"></i><i class="c" style="--d:1150ms"></i><i class="c" style="--d:1155ms"></i><i class="c" style="--d:1160ms"></i><i class="c" style="--d:1165ms"></i><i class="c" style="--d:1170ms"></i><i class="c" style="--d:1175ms"></i><i class="c" style="--d:1180ms"></i><i class="c" style="--d:1185ms"></i><i class="c" style="--d:1190ms"></i><i class="c" style="--d:1195ms"></i>
+<i class="c" style="--d:1200ms"></i><i class="c" style="--d:1205ms"></i><i class="c" style="--d:1210ms"></i><i class="c" style="--d:1215ms"></i><i class="c" style="--d:1220ms"></i><i class="c" style="--d:1225ms"></i><i class="c" style="--d:1230ms"></i><i class="c" style="--d:1235ms"></i><i class="c" style="--d:1240ms"></i><i class="c" style="--d:1245ms"></i><i class="c" style="--d:1250ms"></i><i class="c" style="--d:1255ms"></i><i class="c" style="--d:1260ms"></i><i class="c" style="--d:1265ms"></i><i class="c" style="--d:1270ms"></i><i class="c x" style="--d:1275ms" data-ip="192.168.1.255" data-n="broadcast"></i>
+</div>
+<figcaption><span class="readout" aria-hidden="true" data-idle="&lt;span class=&quot;ip&quot;&gt;192.168.1.0/24&lt;/span&gt; &lt;span&gt;29 addresses in use out of 254&lt;/span&gt;"><span class="ip">192.168.1.0/24</span> <span>29 addresses in use out of 254</span></span><span class="plan-note">The demo network built into Lanterne.<span class="hover-only"> Hover over a cell.</span></span></figcaption>
+</figure>
+</div>
+<div class="wrap">
 <figure class="wide">
 <a class="shot" href="../img/en/appareils-2040.webp" data-light="../img/en/appareils-clair-2040.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/appareils-clair-680.webp 680w, ../img/en/appareils-clair-1360.webp 1360w, ../img/en/appareils-clair-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/appareils-680.webp 680w, ../img/en/appareils-1360.webp 1360w, ../img/en/appareils-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/appareils-clair-680.webp 680w, ../img/en/appareils-clair-1360.webp 1360w, ../img/en/appareils-clair-2040.webp 2040w" sizes="(min-width: 1180px) 1120px, calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/appareils-680.webp 680w, ../img/en/appareils-1360.webp 1360w, ../img/en/appareils-2040.webp 2040w" sizes="(min-width: 1180px) 1120px, calc(100vw - 48px)">
 <img src="../img/en/appareils-1360.png" width="1360" height="820" alt="Lanterne window after a scan: thirty devices listed with name, IP address, MAC address, vendor, type, system, open ports and latency." fetchpriority="high">
 </picture>
 </a>
@@ -66,100 +91,65 @@
 </div>
 </section>
 
-<section class="section" id="features">
+<div class="features" id="features">
 <div class="wrap">
+<div class="features-intro">
 <h2>What Lanterne does</h2>
-<p class="intro">A scanner and inventory for the local network, in French and in English. The screenshots show the built-in demo network: you can browse it without scanning anything, from the empty device list or from Settings → <em>Show the demo network</em>.</p>
-<article class="feature feature-panel">
+<p>A scanner and inventory for the local network, in French and in English. The screenshots show the built-in demo network: you can browse it without scanning anything, from the empty device list or from Settings → <em>Show the demo network</em>.</p>
+</div>
+<section class="chapter">
+<header class="chapter-head">
+<h2>Find and identify</h2>
+<p>The sweep, then the identification: who is there, what it is, what it exposes.</p>
+</header>
+<div class="chapter-body">
+<article class="feature split">
 <div class="text">
 <h3>Find every device and name it</h3>
 <p>Lanterne sweeps the network with ARP, ping and TCP probes: a 254-address network takes a few seconds. Each device gets its vendor name, read from its MAC address.</p>
 <p>Recent phones show up with a <strong>private random address</strong>: Lanterne recognises it and explains it on the device panel. <strong>Virtual machines</strong> (VMware, Hyper-V, Proxmox, Docker…) are flagged the same way.</p>
-<p class="proto">Free-form ranges: <code>192.168.1.0/24</code>, <code>10.0.0.1-50</code>, single addresses.</p>
+<p>Free-form ranges: <code>192.168.1.0/24</code>, <code>10.0.0.1-50</code>, single addresses.</p>
 </div>
-<figure>
+<figure class="panel">
 <a class="shot" href="../img/en/mac-privee-panneau-920.webp" data-light="../img/en/mac-privee-panneau-clair-920.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/mac-privee-panneau-clair-460.webp 460w, ../img/en/mac-privee-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/mac-privee-panneau-460.webp 460w, ../img/en/mac-privee-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/mac-privee-panneau-clair-460.webp 460w, ../img/en/mac-privee-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/mac-privee-panneau-460.webp 460w, ../img/en/mac-privee-panneau-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
 <img src="../img/en/mac-privee-panneau-920.png" width="460" height="739" alt="Device panel of an iPhone: recognised as a phone at 97%, private random MAC address explained, detected by ARP, ICMP and TCP." loading="lazy" decoding="async">
 </picture>
 </a>
 </figure>
-</article>
-<article class="feature feature-panel">
+</article><article class="feature split">
 <div class="text">
 <h3>Tell what it is</h3>
 <p>Router, switch, access point, NAS, printer, camera, phone, TV, console, UPS, smart device… Each type comes with a <strong>confidence score</strong> and the clues that led to it.</p>
 <p>If Lanterne gets it wrong, correct the type by hand: the correction can apply to a whole vendor or model.</p>
 </div>
-<figure>
+<figure class="panel">
 <a class="shot" href="../img/en/fiche-panneau-920.webp" data-light="../img/en/fiche-panneau-clair-920.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/fiche-panneau-clair-460.webp 460w, ../img/en/fiche-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/fiche-panneau-460.webp 460w, ../img/en/fiche-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/fiche-panneau-clair-460.webp 460w, ../img/en/fiche-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/fiche-panneau-460.webp 460w, ../img/en/fiche-panneau-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
 <img src="../img/en/fiche-panneau-920.png" width="460" height="739" alt="Device panel of the server SRV-AD01: type Server at 100%, vendor Proxmox, system Windows Server 2022, virtual machine MAC address, NetBIOS and DNS names." loading="lazy" decoding="async">
 </picture>
 </a>
 </figure>
-</article>
-<article class="feature feature-panel">
+</article><article class="feature split">
 <div class="text">
 <h3>List the services</h3>
 <p>Lanterne records the open TCP ports, then actively identifies what answers: SSH, HTTP, SMB, RDP, databases, MQTT, RTSP, SIP, IPP…</p>
 <p>Three scan profiles: <strong>quick</strong>, <strong>standard</strong>, <strong>deep</strong>.</p>
 </div>
-<figure>
+<figure class="panel">
 <a class="shot" href="../img/en/services-panneau-920.webp" data-light="../img/en/services-panneau-clair-920.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/services-panneau-clair-460.webp 460w, ../img/en/services-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/services-panneau-460.webp 460w, ../img/en/services-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/services-panneau-clair-460.webp 460w, ../img/en/services-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/services-panneau-460.webp 460w, ../img/en/services-panneau-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
 <img src="../img/en/services-panneau-920.png" width="460" height="739" alt="Services tab of a server: DNS, Kerberos, LDAP with its domain, SMB with version and signing required, LDAPS and RDP over TLS." loading="lazy" decoding="async">
 </picture>
 </a>
 </figure>
-</article>
-<article class="feature feature-panel">
-<div class="text">
-<h3>Audit SSL and TLS</h3>
-<p>For each encrypted service: certificate, chain of trust, name match, accepted versions from SSL 2.0 to TLS 1.3, weak suites, STARTTLS.</p>
-<p>The result is a <strong>grade from A to F</strong>, and the Certificates screen lists the ones that need renewing.</p>
-</div>
-<figure>
-<a class="shot" href="../img/en/tls-panneau-920.webp" data-light="../img/en/tls-panneau-clair-920.webp">
-<picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/tls-panneau-clair-460.webp 460w, ../img/en/tls-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/tls-panneau-460.webp 460w, ../img/en/tls-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
-<img src="../img/en/tls-panneau-920.png" width="460" height="739" alt="TLS audit of port 636: grade F, expired certificate, TLS 1.0 and 1.1 accepted, unrecognised authority, certificate and protocol details." loading="lazy" decoding="async">
-</picture>
-</a>
-</figure>
-<figure class="wide">
-<a class="shot" href="../img/en/certificats-2040.webp" data-light="../img/en/certificats-clair-2040.webp">
-<picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/certificats-clair-680.webp 680w, ../img/en/certificats-clair-1360.webp 1360w, ../img/en/certificats-clair-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/certificats-680.webp 680w, ../img/en/certificats-1360.webp 1360w, ../img/en/certificats-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<img src="../img/en/certificats-1360.png" width="1360" height="820" alt="Certificates screen: seven certificates graded B to F, with host, subject, issuer, expiry date and findings." loading="lazy" decoding="async">
-</picture>
-</a>
-</figure>
-</article>
-<article class="feature">
-<div class="text">
-<h3>Read SNMP and map the topology</h3>
-<p>Over SNMP v1, v2c or v3, Lanterne reads the system, the interfaces, printer supplies and UPS status. <strong>LLDP and CDP</strong> neighbours give the topology: which port of which switch each device is plugged into.</p>
-</div>
-<figure class="wide">
-<a class="shot" href="../img/en/topologie-2040.webp" data-light="../img/en/topologie-clair-2040.webp">
-<picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/topologie-clair-680.webp 680w, ../img/en/topologie-clair-1360.webp 1360w, ../img/en/topologie-clair-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/topologie-680.webp 680w, ../img/en/topologie-1360.webp 1360w, ../img/en/topologie-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<img src="../img/en/topologie-1360.png" width="1360" height="820" alt="Topology screen: LLDP neighbours between the gateway, the switch and the Wi-Fi access point, then the devices attached to each switch port with their VLAN." loading="lazy" decoding="async">
-</picture>
-</a>
-</figure>
-</article>
-<article class="feature">
+</article><article class="feature">
 <div class="text">
 <h3>Listen to announcements</h3>
 <p>Many devices introduce themselves on the network. Lanterne listens to mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, announcements from MikroTik, Ubiquiti, Hikvision, Dahua and TP-Link Kasa, and DHCP requests.</p>
@@ -167,30 +157,51 @@
 <figure class="wide">
 <a class="shot" href="../img/en/decouverte-2040.webp" data-light="../img/en/decouverte-clair-2040.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/decouverte-clair-680.webp 680w, ../img/en/decouverte-clair-1360.webp 1360w, ../img/en/decouverte-clair-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/decouverte-680.webp 680w, ../img/en/decouverte-1360.webp 1360w, ../img/en/decouverte-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/decouverte-clair-680.webp 680w, ../img/en/decouverte-clair-1360.webp 1360w, ../img/en/decouverte-clair-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/decouverte-680.webp 680w, ../img/en/decouverte-1360.webp 1360w, ../img/en/decouverte-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
 <img src="../img/en/decouverte-1360.png" width="1360" height="820" alt="Discovery screen: feed of received announcements with time, protocol, source and content, and the list of supported protocols." loading="lazy" decoding="async">
 </picture>
 </a>
 </figure>
 </article>
-<article class="feature feature-panel">
-<div class="text">
-<h3>Query the router</h3>
-<p>Over UPnP IGD and NAT-PMP, Lanterne asks the gateway for its public IP address, the connection status and the <strong>active port forwards</strong>.</p>
-<p>It flags a router that lets any device open a port to the Internet.</p>
 </div>
-<figure>
-<a class="shot" href="../img/en/passerelle-panneau-920.webp" data-light="../img/en/passerelle-panneau-clair-920.webp">
+</section>
+<section class="chapter">
+<header class="chapter-head">
+<h2>Spot what is exposed</h2>
+<p>Weak certificates, open shares, ports the router opens to the Internet.</p>
+</header>
+<div class="chapter-body">
+<article class="feature split">
+<div class="text">
+<h3>Audit SSL and TLS</h3>
+<p>For each encrypted service: certificate, chain of trust, name match, accepted versions from SSL 2.0 to TLS 1.3, weak suites, STARTTLS.</p>
+<p>The result is a <strong>grade from A to F</strong>, and the Certificates screen lists the ones that need renewing.</p>
+</div>
+<figure class="panel">
+<a class="shot" href="../img/en/tls-panneau-920.webp" data-light="../img/en/tls-panneau-clair-920.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/passerelle-panneau-clair-460.webp 460w, ../img/en/passerelle-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/passerelle-panneau-460.webp 460w, ../img/en/passerelle-panneau-920.webp 920w" sizes="(min-width: 508px) 460px, calc(100vw - 48px)">
-<img src="../img/en/passerelle-panneau-920.png" width="460" height="739" alt="Internet tab of the gateway: warning that on-demand port opening is enabled, public IP address, connection status, rate, and port forwards." loading="lazy" decoding="async">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/tls-panneau-clair-460.webp 460w, ../img/en/tls-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/tls-panneau-460.webp 460w, ../img/en/tls-panneau-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<img src="../img/en/tls-panneau-920.png" width="460" height="739" alt="TLS audit of port 636: grade F, expired certificate, TLS 1.0 and 1.1 accepted, unrecognised authority, certificate and protocol details." loading="lazy" decoding="async">
 </picture>
 </a>
 </figure>
-</article>
-<article class="feature">
+</article><article class="feature bare">
+<div class="text">
+<h3>Certificates to renew</h3>
+
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/certificats-2040.webp" data-light="../img/en/certificats-clair-2040.webp">
+<picture>
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/certificats-clair-680.webp 680w, ../img/en/certificats-clair-1360.webp 1360w, ../img/en/certificats-clair-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/certificats-680.webp 680w, ../img/en/certificats-1360.webp 1360w, ../img/en/certificats-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<img src="../img/en/certificats-1360.png" width="1360" height="820" alt="Certificates screen: seven certificates graded B to F, with host, subject, issuer, expiry date and findings." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article><article class="feature">
 <div class="text">
 <h3>Spot open shares</h3>
 <p>Lanterne lists Windows, Samba and Mac shares, and highlights those that can be read <strong>without a password</strong>.</p>
@@ -198,56 +209,165 @@
 <figure class="wide">
 <a class="shot" href="../img/en/partages-2040.webp" data-light="../img/en/partages-clair-2040.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/partages-clair-680.webp 680w, ../img/en/partages-clair-1360.webp 1360w, ../img/en/partages-clair-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/partages-680.webp 680w, ../img/en/partages-1360.webp 1360w, ../img/en/partages-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/partages-clair-680.webp 680w, ../img/en/partages-clair-1360.webp 1360w, ../img/en/partages-clair-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/partages-680.webp 680w, ../img/en/partages-1360.webp 1360w, ../img/en/partages-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
 <img src="../img/en/partages-1360.png" width="1360" height="820" alt="Shares screen: warning about three shares open without a password, then the list of shares with device, access and how the list was obtained." loading="lazy" decoding="async">
 </picture>
 </a>
 </figure>
+</article><article class="feature split">
+<div class="text">
+<h3>Query the router</h3>
+<p>Over UPnP IGD and NAT-PMP, Lanterne asks the gateway for its public IP address, the connection status and the <strong>active port forwards</strong>.</p>
+<p>It flags a router that lets any device open a port to the Internet.</p>
+</div>
+<figure class="panel">
+<a class="shot" href="../img/en/passerelle-panneau-920.webp" data-light="../img/en/passerelle-panneau-clair-920.webp">
+<picture>
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/passerelle-panneau-clair-460.webp 460w, ../img/en/passerelle-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/passerelle-panneau-460.webp 460w, ../img/en/passerelle-panneau-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<img src="../img/en/passerelle-panneau-920.png" width="460" height="739" alt="Internet tab of the gateway: warning that on-demand port opening is enabled, public IP address, connection status, rate, and port forwards." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
 </article>
+</div>
+</section>
+<section class="chapter">
+<header class="chapter-head">
+<h2>Understand the infrastructure</h2>
+<p>What switches and routers know about the network, read over SNMP, without changing anything.</p>
+</header>
+<div class="chapter-body">
 <article class="feature">
 <div class="text">
-<h3>Follow the network over time</h3>
+<h3>Map the topology</h3>
+<p>Over SNMP v1, v2c or v3, Lanterne reads the system, the interfaces, printer supplies and UPS status. <strong>LLDP and CDP</strong> neighbours give the topology: which port of which switch each device is plugged into.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/topologie-2040.webp" data-light="../img/en/topologie-clair-2040.webp">
+<picture>
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/topologie-clair-680.webp 680w, ../img/en/topologie-clair-1360.webp 1360w, ../img/en/topologie-clair-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/topologie-680.webp 680w, ../img/en/topologie-1360.webp 1360w, ../img/en/topologie-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<img src="../img/en/topologie-1360.png" width="1360" height="820" alt="Topology screen: LLDP neighbours between the gateway, the switch and the Wi-Fi access point, then the devices attached to each switch port with their VLAN." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article><article class="feature split">
+<div class="text">
+<h3>Read the routers' routing</h3>
+<p>When a router answers SNMP, its sheet gains a <strong>Routing</strong> tab: VRRP and HSRP groups (state, priority, virtual address and MAC, active router), OSPF (router ID, areas, interfaces, neighbours and the state of each adjacency), BGP (local AS, peers, state and age of each session) and the routing table, up to 256 routes.</p>
+<p>A gateway's MAC address already tells whether it is a VRRP (or CARP), HSRP or GLBP virtual router. Read-only: Lanterne queries the router, it speaks no routing protocol.</p>
+</div>
+<figure class="panel">
+<a class="shot" href="../img/en/routage-panneau-920.webp" data-light="../img/en/routage-panneau-clair-920.webp">
+<picture>
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/routage-panneau-clair-460.webp 460w, ../img/en/routage-panneau-clair-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/routage-panneau-460.webp 460w, ../img/en/routage-panneau-920.webp 920w" sizes="(min-width: 508px) 400px, calc(100vw - 48px)">
+<img src="../img/en/routage-panneau-920.png" width="460" height="739" alt="Routing tab of the gw-bureau router: VRRP group in master state with virtual address and MAC, OSPF with its two neighbours in Full state and its interfaces, then BGP." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article>
+</div>
+</section>
+<section class="chapter" id="toolbox">
+<header class="chapter-head">
+<h2>Take action</h2>
+<p>Troubleshoot a device or any address, and connect to it, without leaving Lanterne.</p>
+</header>
+<div class="chapter-body">
+<article class="feature">
+<div class="text">
+<h3>A toolbox</h3>
+<p>Nine tools, all read-only: ping, traceroute, TCP ports, UDP services, DNS, wake and wait, address plan, subnet calculator and MAC address identification.</p>
+<p>Many devices ignore regular ping while being up. In Auto mode, Lanterne tries <strong>ICMP</strong> echo, then an <strong>ARP</strong> request, then a <strong>TCP</strong> connection, and says which one answered. The <strong>light UDP scan</strong> asks twenty-five services (DNS, NTP, SNMP, NetBIOS, IPsec, OpenVPN, SIP, IPMI…) a genuine question in their own protocol: only what answers is listed, in two seconds.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/outils-2040.webp" data-light="../img/en/outils-clair-2040.webp">
+<picture>
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/outils-clair-680.webp 680w, ../img/en/outils-clair-1360.webp 1360w, ../img/en/outils-clair-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/outils-680.webp 680w, ../img/en/outils-1360.webp 1360w, ../img/en/outils-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<img src="../img/en/outils-1360.png" width="1360" height="820" alt="Tools view: the list of nine tools, and the address plan of 192.168.1.0/24 with 29 addresses in use, 225 free and the largest free ranges." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article><article class="feature">
+<div class="text">
+<h3>An SSH and Telnet terminal</h3>
+<p>Sessions open in tabs, from a device's menu or to any address. Password or OpenSSH private key; on the first connection the host key fingerprint is shown and must be approved, then checked every time: a key that changes stops everything.</p>
+<p>An “old equipment” mode allows the algorithms old switches still require. Copy, paste, 10,000 lines of scrollback, saving the session text. No password is ever saved, and PuTTY, if installed, stays one click away.</p>
+</div>
+<figure class="wide">
+<a class="shot" href="../img/en/terminal-2040.webp" data-light="../img/en/terminal-clair-2040.webp">
+<picture>
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/terminal-clair-680.webp 680w, ../img/en/terminal-clair-1360.webp 1360w, ../img/en/terminal-clair-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/terminal-680.webp 680w, ../img/en/terminal-1360.webp 1360w, ../img/en/terminal-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<img src="../img/en/terminal-1360.png" width="1360" height="820" alt="Terminal view: demo SSH session to gw-bureau, with the uname, ip a and df -h commands and their output." loading="lazy" decoding="async">
+</picture>
+</a>
+</figure>
+</article><article class="feature">
+<div class="text">
+<h3>Act and export</h3>
+<p>From a device: open its web interface, Remote Desktop or a terminal, start a continuous ping, a traceroute, a Wake-on-LAN. The inventory exports to CSV, JSON and a printable HTML report.</p>
+</div>
+
+</article>
+</div>
+</section>
+<section class="chapter">
+<header class="chapter-head">
+<h2>Follow over time</h2>
+<p>What appears, disappears or changes from one scan to the next.</p>
+</header>
+<div class="chapter-body">
+<article class="feature">
+<div class="text">
+<h3>History and monitoring</h3>
 <p>Every scan is kept in the history, and any two scans can be compared. <strong>Monitoring</strong> runs a scan at regular intervals and sends a Windows notification when a device appears, disappears or changes.</p>
 </div>
 <figure class="wide">
 <a class="shot" href="../img/en/surveillance-2040.webp" data-light="../img/en/surveillance-clair-2040.webp">
 <picture>
-<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/surveillance-clair-680.webp 680w, ../img/en/surveillance-clair-1360.webp 1360w, ../img/en/surveillance-clair-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
-<source type="image/webp" srcset="../img/en/surveillance-680.webp 680w, ../img/en/surveillance-1360.webp 1360w, ../img/en/surveillance-2040.webp 2040w" sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)">
+<source media="(prefers-color-scheme: light)" data-theme-light type="image/webp" srcset="../img/en/surveillance-clair-680.webp 680w, ../img/en/surveillance-clair-1360.webp 1360w, ../img/en/surveillance-clair-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
+<source type="image/webp" srcset="../img/en/surveillance-680.webp 680w, ../img/en/surveillance-1360.webp 1360w, ../img/en/surveillance-2040.webp 2040w" sizes="(min-width: 1180px) 800px, (min-width: 960px) calc(100vw - 380px), calc(100vw - 48px)">
 <img src="../img/en/surveillance-1360.png" width="1360" height="820" alt="Continuous monitoring screen: monitored network and range, ten-minute interval, notification choices, list of events." loading="lazy" decoding="async">
 </picture>
 </a>
 </figure>
 </article>
-<article class="feature">
-<div class="text">
-<h3>Act and export</h3>
-<p>From a device: open its web interface, Remote Desktop or SSH, start a continuous ping, a traceroute, a Wake-on-LAN. The inventory exports to CSV, JSON and a printable HTML report.</p>
 </div>
-
-</article>
-
-<h3 id="protocols">In short, for technicians</h3>
+</section>
+<section class="chapter" id="protocols">
+<header class="chapter-head">
+<h2>In short, for technicians</h2>
+</header>
+<div class="chapter-body">
 <dl class="ref">
 <div><dt>Host detection</dt><dd>ARP, ping, TCP probes. Ranges as CIDR, as an interval or address by address.</dd></div>
 <div><dt>Services</dt><dd>Open TCP ports, then active identification: SSH, HTTP, SMB, RDP, databases, MQTT, RTSP, SIP, IPP… Quick, standard and deep profiles.</dd></div>
 <div><dt>SSL / TLS</dt><dd>Certificate, chain of trust, name match, SSL 2.0 to TLS 1.3, weak suites, STARTTLS. Grade from A to F.</dd></div>
 <div><dt>SNMP</dt><dd>v1, v2c, v3, read-only (<code>GET</code>, <code>GETNEXT</code>, <code>GETBULK</code>): system, interfaces, printer supplies, UPS, LLDP and CDP neighbours.</dd></div>
+<div><dt>Routing</dt><dd>VRRP, HSRP, OSPF, BGP and routing table read over SNMP. VRRP, CARP, HSRP and GLBP virtual routers recognised by their MAC address; HSRP, GLBP and RIP announcements listened to.</dd></div>
 <div><dt>Announcements</dt><dd>mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.</dd></div>
 <div><dt>Gateway</dt><dd>UPnP IGD and NAT-PMP: public IP address, connection status, port forwards.</dd></div>
 <div><dt>Shares</dt><dd>Windows, Samba and Mac; flags those readable without a password.</dd></div>
+<div><dt>Toolbox</dt><dd>ICMP, ARP or TCP ping with jitter, traceroute, TCP ports (up to all 65,535), light UDP scan of 25 services, DNS, wake and wait, address plan, subnet calculator, MAC address.</dd></div>
+<div><dt>Terminal</dt><dd>SSH (password or OpenSSH key, checked host key, old equipment mode) and Telnet, in tabs.</dd></div>
 <div><dt>Tracking</dt><dd>History, comparison of two scans, periodic monitoring with Windows notifications.</dd></div>
-<div><dt>Actions and exports</dt><dd>Web interface, Remote Desktop, SSH, continuous ping, traceroute, Wake-on-LAN; CSV, JSON, printable HTML report.</dd></div>
+<div><dt>Actions and exports</dt><dd>Web interface, Remote Desktop, continuous ping, Wake-on-LAN; CSV, JSON, printable HTML report.</dd></div>
 </dl>
 </div>
 </section>
+</div>
+</div>
 
 <section class="section" id="respect">
 <div class="wrap">
 <h2>Respect for your network and your data</h2>
 <div class="cols">
-<div><h3>Lanterne only reads</h3><p>It writes to no share and changes no router setting.</p></div>
+<div><h3>Lanterne only reads</h3><p>It writes to no share and changes no router setting. In the terminal, only what you type is sent to the device.</p></div>
 <div><h3>No telemetry</h3><p>No automatic update, no call to the Internet. Everything stays in a folder of your Windows profile.</p></div>
 <div><h3>Passwords encrypted by Windows</h3><p>Saved passwords (share account, SNMPv3) are encrypted by Windows (DPAPI). Exports carry neither SNMP community nor account name.</p></div>
 <div><h3>Your Windows session, on networks you control</h3><p>To list shares, Lanterne uses your Windows session by default, with private addresses only. Turn this setting off on a network you do not control: a hotel, a trade show, a customer's network.</p></div>

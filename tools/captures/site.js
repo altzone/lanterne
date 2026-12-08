@@ -62,7 +62,8 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
     const row = (page, name) => page.locator('.trow', { hasText: name }).first();
     const tab = (page, label) => page.locator('.tabs button', { hasText: label }).first();
     // Le menu de gauche, par rang : son ordre ne dépend pas de la langue.
-    const NAV = { appareils: 0, topologie: 1, decouverte: 2, certificats: 3, partages: 4, historique: 5, surveillance: 6 };
+    const NAV = { appareils: 0, topologie: 1, decouverte: 2, certificats: 3, partages: 4, historique: 5, outils: 6, terminal: 7, surveillance: 8 };
+    const L = lang === 'en' ? { plan: 'Address plan', routing: 'Routing' } : { plan: "Plan d'adressage", routing: 'Routage' };
     const nav = (page, key) => page.locator('.nav-item').nth(NAV[key]);
     // La fenêtre entière.
     const shot = async (page, name) => {
@@ -98,6 +99,26 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
       await page.waitForTimeout(200);
       await tab(page, 'Internet').click();
       await shotFiche(page, 'passerelle' + suffix);
+      await tab(page, L.routing).click();
+      await shotFiche(page, 'routage' + suffix);
+      // Boîte à outils : le plan d'adressage du réseau de démonstration.
+      await nav(page, 'outils').click();
+      await page.locator('.tool-item', { hasText: L.plan }).click();
+      await page.waitForTimeout(600);
+      await shot(page, 'outils' + suffix);
+      // Terminal : session de démonstration (aucune connexion réelle).
+      await nav(page, 'terminal').click();
+      await page.fill('.term-host-field input', '192.168.1.1');
+      await page.fill('.term-form input[placeholder="admin"]', 'admin');
+      await page.click('.term-submit .btn-primary');
+      await page.waitForSelector('.term-host .xterm');
+      await page.waitForTimeout(400);
+      for (const cmd of ['uname -a', 'ip a', 'df -h']) {
+        await page.keyboard.type(cmd + '\r', { delay: 12 });
+        await page.waitForTimeout(150);
+      }
+      await page.waitForTimeout(500);
+      await shot(page, 'terminal' + suffix);
       for (const key of ['topologie', 'decouverte', 'certificats', 'partages', 'surveillance']) {
         await nav(page, key).click();
         await shot(page, key + suffix);
