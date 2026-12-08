@@ -41,16 +41,16 @@ jobs:
             echo "::error::L'étiquette $GITHUB_REF_NAME ne correspond pas à la version $declared de wails.json."
             exit 1
           fi
-          if ! grep -q "^var Version = \"$version\"$" app/app.go; then
+          if ! tr -d '\r' < app/app.go | grep -q "^var Version = \"$version\"$"; then
             echo "::error::app/app.go ne porte pas la version $version."
             exit 1
           fi
-          awk -v title="## $version" '$0 == title {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes-version.md
+          tr -d '\r' < CHANGELOG.md | awk -v title="## $version" '$0 == title {on = 1; next} /^## / {on = 0} on' > notes-version.md
           if ! grep -q '[^[:space:]]' notes-version.md; then
             echo "::error::CHANGELOG.md n'a pas de section « ## $version »."
             exit 1
           fi
-          cat .github/release-footer.md >> notes-version.md
+          tr -d '\r' < .github/release-footer.md >> notes-version.md
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Interface
         working-directory: frontend
