@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -42,4 +43,39 @@ func TestPingLoopback(t *testing.T) {
 	if ttl <= 0 || ttl > 255 {
 		t.Errorf("TTL %d", ttl)
 	}
+}
+
+// TestResolveNeighbor interroge en ARP un voisin réel de la machine d'essai,
+// s'il y en a un : la fonction doit soit rendre son adresse, soit dire qu'il
+// n'a pas répondu. Tout autre code signalerait une structure mal décrite.
+func TestResolveNeighbor(t *testing.T) {
+	if sa := sockaddrInet4(netip.MustParseAddr("192.168.1.20")); sa[0] != 2 || sa[1] != 0 || sa[4] != 192 || sa[7] != 20 {
+		t.Errorf("SOCKADDR_INET : % x", sa)
+	}
+	if size := unsafe.Sizeof(mibIPNetRow2{}); size != 88 {
+		t.Errorf("MIB_IPNET_ROW2 : %d octets, 88 attendus", size)
+	}
+	if _, ok := physicalMAC([]byte{0, 0, 0, 0, 0, 0}, 6); ok {
+		t.Error("adresse nulle acceptée")
+	}
+	if mac, ok := physicalMAC([]byte{0x00, 0x1b, 0x54, 1, 2, 3, 0, 0}, 6); !ok || mac != "00:1B:54:01:02:03" {
+		t.Errorf("adresse : %q %v", mac, ok)
+	}
+	for _, n := range Neighbors() {
+		if n.Index == 0 || !n.IP.Is4() || n.IP.IsMulticast() || n.IP.As4()[3] == 255 {
+			continue
+		}
+		mac, code, tried := resolveNeighbor(n.IP, Link{Index: n.Index})
+		t.Logf("voisin %s (%s, interface %d) : ResolveIpNetEntry2 → %q, code %d, tenté %v", n.IP, n.MAC, n.Index, mac, uint32(code), tried)
+		if !tried {
+			t.Error("appel non tenté")
+		}
+		if code != 0 && arpVerdictOf(uint32(code)) != arpAbsent {
+			t.Errorf("code inattendu : %d (%v)", uint32(code), code)
+		}
+		mac2, took, verdict := arpProbe(n.IP, Link{Index: n.Index})
+		t.Logf("arpProbe → %q en %v, verdict %d", mac2, took, verdict)
+		return
+	}
+	t.Log("aucun voisin dans la table : appel réel non essayé")
 }

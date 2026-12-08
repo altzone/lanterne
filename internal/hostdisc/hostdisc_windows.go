@@ -29,6 +29,7 @@ var (
 	procIcmpSendEcho    = iphlpapi.NewProc("IcmpSendEcho")
 	procSendARP         = iphlpapi.NewProc("SendARP")
 	procGetIpNetTable   = iphlpapi.NewProc("GetIpNetTable")
+	procResolveIpNetEnt = iphlpapi.NewProc("ResolveIpNetEntry2")
 )
 
 // Structures de icmpapi.h (disposition 64 bits : amd64 et arm64).
@@ -155,6 +156,81 @@ func arpResolve(ip, src netip.Addr) (string, arpVerdict) {
 	// SendARP a réussi sans rendre d'adresse matérielle (interface sans ARP :
 	// tunnel, WWAN). Ce n'est pas une absence : ICMP et TCP décideront.
 	return "", arpUnusable
+}
+
+// mibIPNetRow2 est MIB_IPNET_ROW2 (netioapi.h), 88 octets.
+type mibIPNetRow2 struct {
+	Address               [28]byte // SOCKADDR_INET
+	InterfaceIndex        uint32
+	InterfaceLuid         uint64
+	PhysicalAddress       [32]byte
+	PhysicalAddressLength uint32
+	State                 uint32
+	Flags                 uint32
+	ReachabilityTime      uint32
+}
+
+// sockaddrInet4 remplit un SOCKADDR_INET pour une adresse IPv4.
+func sockaddrInet4(ip netip.Addr) (sa [28]byte) {
+	binary.LittleEndian.PutUint16(sa[0:2], windows.AF_INET)
+	a := ip.As4()
+	copy(sa[4:8], a[:])
+	return sa
+}
+
+// arpProbe pose la question ARP sur le fil et mesure le temps de la réponse.
+//
+// ResolveIpNetEntry2 efface d'abord ce que Windows savait de ce voisin, puis
+// l'interroge : la réponse vient de l'appareil, jamais de la mémoire du
+// poste. SendARP, lui, peut rendre une adresse apprise un peu plus tôt ; il
+// ne sert que de repli, si l'autre fonction se dérobe.
+func arpProbe(ip netip.Addr, link Link) (string, time.Duration, arpVerdict) {
+	start := time.Now()
+	if mac, code, tried := resolveNeighbor(ip, link); tried {
+		took := time.Since(start)
+		switch {
+		case code == 0 && mac != "":
+			return mac, took, arpFound
+		case code == 0 || arpVerdictOf(uint32(code)) == arpAbsent:
+			return "", took, arpAbsent
+		}
+		// Autre échec : la fonction ne s'applique pas ici, SendARP décidera.
+		start = time.Now()
+	}
+	mac, verdict := arpResolve(ip, link.Source)
+	return mac, time.Since(start), verdict
+}
+
+// resolveNeighbor appelle ResolveIpNetEntry2 ; tried est faux si l'appel n'a
+// pas pu être tenté (interface inconnue, fonction absente).
+func resolveNeighbor(ip netip.Addr, link Link) (mac string, code windows.Errno, tried bool) {
+	if link.Index == 0 || !ip.Is4() || procResolveIpNetEnt.Find() != nil {
+		return "", 0, false
+	}
+	row := mibIPNetRow2{Address: sockaddrInet4(ip), InterfaceIndex: uint32(link.Index)}
+	var src *[28]byte
+	if link.Source.Is4() {
+		s := sockaddrInet4(link.Source)
+		src = &s
+	}
+	ret, _, _ := procResolveIpNetEnt.Call(uintptr(unsafe.Pointer(&row)), uintptr(unsafe.Pointer(src)))
+	if code = windows.Errno(ret); code != 0 {
+		return "", code, true
+	}
+	mac, _ = physicalMAC(row.PhysicalAddress[:], row.PhysicalAddressLength)
+	return mac, 0, true
+}
+
+// physicalMAC valide une adresse matérielle rendue par Windows.
+func physicalMAC(b []byte, n uint32) (string, bool) {
+	if n != 6 || len(b) < 6 {
+		return "", false
+	}
+	hw := net.HardwareAddr(b[:6])
+	if hw[0]&1 != 0 || (hw[0]|hw[1]|hw[2]|hw[3]|hw[4]|hw[5]) == 0 {
+		return "", false
+	}
+	return strings.ToUpper(hw.String()), true
 }
 
 // arpVerdictOf interprète le code rendu par SendARP. Seuls deux codes disent

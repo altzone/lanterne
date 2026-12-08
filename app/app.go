@@ -75,6 +75,7 @@ type App struct {
 
 	mu          sync.Mutex
 	pings       map[string]context.CancelFunc
+	tools       map[string]*toolRun // outils longs en cours, par identifiant
 	diagRunning bool
 	lastDiag    string // dernier rapport de diagnostic, en texte
 }
@@ -86,7 +87,7 @@ func New(p Platform, dataDir string) (*App, error) {
 		return nil, err
 	}
 	problems := append(st.Problems(), openKnowledge(st.Dir())...)
-	a := &App{platform: p, store: st, pings: map[string]context.CancelFunc{}, dataProblems: problems}
+	a := &App{platform: p, store: st, pings: map[string]context.CancelFunc{}, tools: map[string]*toolRun{}, dataProblems: problems}
 	a.engine = engine.New(p, st)
 	a.monitor = newMonitor(a)
 	a.engine.OnFinish = a.monitor.onScanFinished
@@ -102,6 +103,9 @@ func Close(a *App) {
 	a.mu.Lock()
 	for _, c := range a.pings {
 		c()
+	}
+	for _, run := range a.tools {
+		run.cancel()
 	}
 	a.mu.Unlock()
 }
@@ -585,62 +589,6 @@ func (a *App) WakeOnLAN(mac string) error {
 		return errors.New("aucun paquet envoyé")
 	}
 	return nil
-}
-
-// PingReply est un résultat du ping continu (événement "ping:reply").
-type PingReply struct {
-	IP    string  `json:"ip"`
-	Seq   int     `json:"seq"`
-	OK    bool    `json:"ok"`
-	RTTMs float64 `json:"rttMs,omitempty"`
-	TTL   int     `json:"ttl,omitempty"`
-}
-
-// StartPing lance un ping continu ; les réponses arrivent par l'événement
-// "ping:reply".
-func (a *App) StartPing(ip string) error {
-	addr, err := netip.ParseAddr(ip)
-	if err != nil || !addr.Is4() {
-		return errors.New("adresse invalide")
-	}
-	a.mu.Lock()
-	if _, running := a.pings[ip]; running {
-		a.mu.Unlock()
-		return nil
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.pings[ip] = cancel
-	a.mu.Unlock()
-	go func() {
-		defer crashlog.Recover("app.StartPing")
-		t := time.NewTicker(time.Second)
-		defer t.Stop()
-		for seq := 1; ; seq++ {
-			rtt, ttl, ok := hostdisc.Ping(ctx, addr, 950*time.Millisecond)
-			if ctx.Err() != nil {
-				return
-			}
-			a.platform.Emit("ping:reply", PingReply{
-				IP: ip, Seq: seq, OK: ok, RTTMs: float64(rtt.Microseconds()) / 1000, TTL: ttl,
-			})
-			select {
-			case <-t.C:
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	return nil
-}
-
-// StopPing arrête le ping continu.
-func (a *App) StopPing(ip string) {
-	a.mu.Lock()
-	if c := a.pings[ip]; c != nil {
-		c()
-		delete(a.pings, ip)
-	}
-	a.mu.Unlock()
 }
 
 // Traceroute retourne le chemin vers une adresse ; chaque saut est aussi

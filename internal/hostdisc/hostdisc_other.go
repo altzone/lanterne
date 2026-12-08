@@ -28,6 +28,11 @@ const tcpProbeTimeout = 1200 * time.Millisecond
 
 func arpResolve(ip, src netip.Addr) (string, arpVerdict) { return "", arpUnusable }
 
+// arpProbe : pas de ping ARP hors de Windows.
+func arpProbe(ip netip.Addr, link Link) (string, time.Duration, arpVerdict) {
+	return "", 0, arpUnusable
+}
+
 // ARPLookup n'existe que sous Windows.
 func ARPLookup(ip, src netip.Addr) (string, error) {
 	return "", errors.New("ARP actif réservé à Windows")

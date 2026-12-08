@@ -154,6 +154,20 @@ func (e *Engine) Live(ip string) (model.Device, bool) {
 	return cloneDevice(d), true
 }
 
+// Shown retourne la fiche affichée pour cette adresse, quelle que soit son
+// origine : scan de cette session, historique rouvert ou démonstration. Elle
+// dit ce que la liste montre, pas ce qui répond aujourd'hui : à n'employer
+// que pour des indications (nom, ports à essayer).
+func (e *Engine) Shown(ip string) (model.Device, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	d := e.devices[ip]
+	if d == nil || d.Status == model.StatusGone {
+		return model.Device{}, false
+	}
+	return cloneDevice(d), true
+}
+
 // Devices retourne une copie de toutes les fiches, triées par adresse.
 func (e *Engine) Devices() []model.Device {
 	e.mu.Lock()
@@ -1240,6 +1254,38 @@ func (e *Engine) SetTLS(ip string, rep *model.TLSReport) {
 	d := e.devices[ip]
 	if d != nil {
 		upsertTLS(d, *rep)
+		e.dirty[ip] = struct{}{}
+	}
+	e.mu.Unlock()
+	if d != nil {
+		e.flush(nil)
+	}
+}
+
+// SetUDP enregistre sur une fiche les services UDP relevés à la demande.
+// probed liste les ports interrogés : ceux qui n'ont pas répondu cette fois
+// quittent la fiche, les autres ports UDP n'y sont pas touchés.
+func (e *Engine) SetUDP(ip string, probed []int, found []model.Port) {
+	asked := make(map[int]bool, len(probed))
+	for _, p := range probed {
+		asked[p] = true
+	}
+	e.mu.Lock()
+	d := e.devices[ip]
+	if d != nil {
+		ports := d.Ports[:0]
+		for _, p := range d.Ports {
+			if p.Proto != "udp" || !asked[p.Number] {
+				ports = append(ports, p)
+			}
+		}
+		for _, p := range found {
+			p.Proto = "udp"
+			ports = append(ports, p)
+		}
+		d.Ports = ports
+		sort.SliceStable(d.Ports, func(i, j int) bool { return d.Ports[i].Number < d.Ports[j].Number })
+		d.AddSource("udp")
 		e.dirty[ip] = struct{}{}
 	}
 	e.mu.Unlock()

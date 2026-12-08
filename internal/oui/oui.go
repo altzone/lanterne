@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	_ "embed"
+	"fmt"
 	"net"
 	"regexp"
 	"strconv"
@@ -176,22 +177,58 @@ var virtualRanges = map[uint32]string{
 	0x02420A: "Docker", 0x0242AC: "Docker", 0x0242C0: "Docker",
 }
 
-// special décrit des adresses réservées à des protocoles de redondance.
+// special décrit des adresses réservées qui ne désignent pas une carte.
 type special struct {
 	prefix []byte
 	note   string
 }
 
 var specials = []special{
-	{[]byte{0x00, 0x00, 0x5E, 0x00, 0x01}, "VRRP (routeur virtuel)"},
-	{[]byte{0x00, 0x00, 0x5E, 0x00, 0x02}, "VRRP IPv6 (routeur virtuel)"},
-	{[]byte{0x00, 0x00, 0x0C, 0x07, 0xAC}, "HSRP (routeur virtuel Cisco)"},
-	{[]byte{0x00, 0x00, 0x0C, 0x9F, 0xF0}, "HSRP v2 (routeur virtuel Cisco)"},
-	{[]byte{0x00, 0x05, 0x73, 0xA0}, "HSRP IPv6 (routeur virtuel Cisco)"},
-	{[]byte{0x00, 0x07, 0xB4, 0x00}, "GLBP (routeur virtuel Cisco)"},
-	{[]byte{0x00, 0xA0, 0xC9, 0x00}, "CARP/pfsync"},
 	{[]byte{0x02, 0x00, 0x4C, 0x4F, 0x4F, 0x50}, "Adaptateur de bouclage Microsoft"},
 	{[]byte{0x00, 0x00, 0x5E, 0x00, 0x53}, "Adresse de documentation"},
+}
+
+// VirtualRouter reconnaît l'adresse MAC d'un routeur virtuel : l'adresse que
+// se partagent plusieurs routeurs redondants, et que porte celui qui est
+// actif. Elle suffit à dire quel protocole est en place et sous quel numéro
+// de groupe, sans rien écouter.
+//
+// CARP (pfSense, OPNsense, OpenBSD) emploie exactement les adresses de VRRP :
+// les deux ne se distinguent pas par l'adresse MAC.
+func VirtualRouter(mac string) (protocol string, group int, ok bool) {
+	hw := parse(mac)
+	if hw == nil {
+		return "", 0, false
+	}
+	return virtualRouter(hw)
+}
+
+func virtualRouter(hw []byte) (protocol string, group int, ok bool) {
+	switch {
+	case bytes.HasPrefix(hw, []byte{0x00, 0x00, 0x5E, 0x00, 0x01}):
+		return "VRRP", int(hw[5]), true
+	case bytes.HasPrefix(hw, []byte{0x00, 0x00, 0x5E, 0x00, 0x02}):
+		return "VRRP IPv6", int(hw[5]), true
+	case bytes.HasPrefix(hw, []byte{0x00, 0x00, 0x0C, 0x07, 0xAC}):
+		return "HSRP", int(hw[5]), true
+	case bytes.HasPrefix(hw, []byte{0x00, 0x00, 0x0C, 0x9F}) && hw[4]&0xF0 == 0xF0:
+		return "HSRP v2", int(hw[4]&0x0F)<<8 | int(hw[5]), true
+	case bytes.HasPrefix(hw, []byte{0x00, 0x05, 0x73, 0xA0}) && hw[4]&0xF0 == 0x00:
+		return "HSRP IPv6", int(hw[4]&0x0F)<<8 | int(hw[5]), true
+	case bytes.HasPrefix(hw, []byte{0x00, 0x07, 0xB4}) && hw[3]&0xFC == 0x00:
+		// 0007.b40X.XXYY : groupe sur dix bits, puis numéro de transmetteur.
+		return "GLBP", int(hw[3]&0x03)<<8 | int(hw[4]), true
+	}
+	return "", 0, false
+}
+
+// virtualRouterNote rédige la remarque affichée pour un routeur virtuel.
+func virtualRouterNote(protocol string, group int) string {
+	name := protocol
+	if protocol == "VRRP" {
+		name = "VRRP ou CARP"
+	}
+	return fmt.Sprintf("%s : adresse d'un routeur virtuel, groupe %d", name, group)
 }
 
 // Analyze déduit tout ce qu'on peut savoir d'une adresse MAC. Retourne nil
@@ -205,6 +242,14 @@ func Analyze(mac string) *model.MACInfo {
 	p24 := uint32(hw[0])<<16 | uint32(hw[1])<<8 | uint32(hw[2])
 	info.LocallyAdministered = hw[0]&0x02 != 0
 
+	if proto, group, ok := virtualRouter(hw); ok {
+		info.Kind = model.MACSpecial
+		info.Redundancy = proto
+		info.Group = &group
+		info.Note = virtualRouterNote(proto, group)
+		info.Vendor = lookup(hw)
+		return info
+	}
 	for _, s := range specials {
 		if bytes.HasPrefix(hw, s.prefix) {
 			info.Kind = model.MACSpecial

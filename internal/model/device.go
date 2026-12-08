@@ -129,7 +129,11 @@ type MACInfo struct {
 	Kind                string `json:"kind"`              // code MAC*
 	Virtual             string `json:"virtual,omitempty"` // "VMware", "Hyper-V", "Docker"...
 	LocallyAdministered bool   `json:"locallyAdministered,omitempty"`
-	Note                string `json:"note,omitempty"` // ex. "VRRP (routeur virtuel)"
+	Note                string `json:"note,omitempty"` // ex. "Adresse de documentation"
+	// Redundancy : protocole de redondance dont c'est l'adresse de routeur
+	// virtuel ("VRRP", "HSRP", "HSRP v2", "GLBP"...), et son numéro de groupe.
+	Redundancy string `json:"redundancy,omitempty"`
+	Group      *int   `json:"group,omitempty"`
 }
 
 // NameRecord est un nom d'hôte et la source qui l'a fourni.
