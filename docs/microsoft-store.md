@@ -35,13 +35,15 @@ Le paquet est un `.msixbundle` qui réunit la version x64 et la version ARM64 ; 
 - **Diagnostic sans fenêtre.** `lanterne --diag` ; le rapport ne peut pas être écrit à côté de l'exécutable (dossier protégé), il va dans le dossier temporaire et s'ouvre dans le Bloc-notes. Sa première ligne indique « paquet … ».
 - **WebView2.** Présent d'origine sur Windows 11 et sur un Windows 10 à jour ; le paquet ne l'installe pas.
 
-Ces points n'ont été vérifiés que par des tests et par la validation du manifeste contre les schémas officiels : ils restent à confirmer sur un vrai Windows (voir « Essayer sur son poste »).
+À chaque envoi, l'intégration continue fabrique le paquet avec les outils de Microsoft, l'installe sur un Windows x64 et y lance le diagnostic sous l'identité du paquet. Le pare-feu, les notifications et le dossier de données restent à vérifier à la main sur un poste de bureau (voir « Essayer sur son poste »).
 
 ## Étapes dans le Partner Center
 
 ### 1. Ouvrir un compte développeur
 
-Sur [partner.microsoft.com/dashboard](https://partner.microsoft.com/dashboard), avec un compte Microsoft personnel, type de compte **Particulier** (*Individual*). À la date de rédaction (décembre 2026), l'inscription d'un particulier est gratuite ; Microsoft vérifie l'identité.
+Partir de la page d'inscription du Store, [developer.microsoft.com/store/register](https://developer.microsoft.com/store/register), avec un compte Microsoft personnel, type de compte **Particulier** (*Individual*). Par ce chemin, l'inscription d'un particulier est gratuite depuis septembre 2025 ; Microsoft vérifie l'identité avec une pièce d'identité officielle et un autoportrait.
+
+L'ancien parcours d'inscription existe encore et reste payant (environ 19 $, une seule fois). Si une étape de paiement apparaît, c'est lui : repartir de la page ci-dessus avant de payer.
 
 ### 2. Réserver le nom
 
@@ -113,9 +115,9 @@ Get-AppxPackage *Lanterne* | Remove-AppxPackage
 Dans la soumission du produit :
 
 - **Packages** : déposer le `.msixbundle`. Famille d'appareils : *Windows 10/11 Desktop*.
-- **Properties** : catégorie *Utilities & tools*. Adresse de la politique de confidentialité : une page publique (le dépôt est privé ; le texte de [confidentialite.md](confidentialite.md) peut être publié tel quel sur une page web).
+- **Properties** : catégorie *Utilities & tools*. Adresse de la politique de confidentialité : `https://github.com/altzone/lanterne/blob/main/docs/confidentialite.md` (page publique, en français et en anglais).
 - **Age ratings** : questionnaire ; Lanterne n'a ni contenu, ni achat, ni échange entre utilisateurs.
-- **Store listings** : une fiche en français et une en anglais (le paquet déclare les deux langues) ; au moins une capture d'écran chacune. Les captures de `docs/` conviennent.
+- **Store listings** : une fiche en français et une en anglais (le paquet déclare les deux langues) ; au moins une capture d'écran chacune. Les captures de `docs/img/fr/` et `docs/img/en/` conviennent (2720 × 1640 pixels).
 - **Submission options** → *Restricted capabilities* : justifier `runFullTrust` (texte ci-dessous). Y mettre aussi les notes pour les testeurs.
 
 La certification prend en général quelques jours ouvrés.
