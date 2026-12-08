@@ -59,29 +59,19 @@ N'utilisez Lan-terne que sur des réseaux que vous administrez ou pour lesquels 
 
 ### Fonctionnalités du produit
 
-Une ligne par champ.
+Une ligne par champ ; les plus parlantes seulement, le Store en accepte jusqu'à 20.
 
 ```text
-Trouve tous les appareils du réseau local en quelques secondes (ARP, ping, sondes TCP)
-Plages libres : 192.168.1.0/24, 10.0.0.1-50, adresses isolées
-Reconnaît le type de chaque appareil : routeur, NAS, imprimante, caméra, téléphone, TV, objet connecté…
-Constructeur d'après l'adresse MAC, adresses privées des téléphones, machines virtuelles
-Ports TCP ouverts et identification des services, en trois profils : rapide, standard, approfondi
-Audit SSL / TLS noté de A à F, avec la liste des certificats à renouveler
-Partages Windows, Samba et Mac, et ceux qui se lisent sans mot de passe
-Adresse IP publique et redirections de ports actives de la box (UPnP IGD, NAT-PMP)
-Alerte quand le routeur laisse n'importe quel appareil ouvrir un port vers Internet
-SNMP v1, v2c et v3 : système, interfaces, consommables d'imprimante, onduleurs
-Topologie du réseau : voisins LLDP et CDP, port de switch de chaque appareil
-Écoute de mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR et des annonces des constructeurs
-Surveillance périodique avec notification Windows quand un appareil apparaît ou disparaît
-Historique et comparaison de deux scans
-Nom, notes et type corrigé pour chaque appareil, conservés d'un scan à l'autre
-Actions directes : interface web, Bureau à distance, SSH, ping continu, traceroute, Wake-on-LAN
-Export CSV, JSON et rapport HTML imprimable
-Aucune télémétrie, aucun compte, aucun appel à Internet : tout reste sur votre PC
-Lecture seule, sans droit administrateur ni pilote
-En français et en anglais, thème clair ou sombre, réseau de démonstration intégré
+Trouve tous les appareils connectés à votre réseau en quelques secondes
+Indique le nom, la marque et le type de chaque appareil
+Liste les ports ouverts et les services de chaque appareil
+Vérifie la sécurité SSL / TLS et signale les certificats à renouveler
+Repère les dossiers partagés lisibles sans mot de passe
+Montre les ports que votre box ouvre vers Internet
+Prévient quand un appareil apparaît ou disparaît
+Garde l'historique et compare deux scans
+Exporte en CSV, JSON ou rapport imprimable
+Aucune télémétrie, aucun compte : tout reste sur votre PC
 ```
 
 ### Termes de recherche
@@ -141,26 +131,16 @@ Only use Lan-terne on networks you administer or are authorized to test.
 One line per field.
 
 ```text
-Finds every device on the local network in seconds (ARP, ping, TCP probes)
-Free-form ranges: 192.168.1.0/24, 10.0.0.1-50, single addresses
-Identifies each device type: router, NAS, printer, camera, phone, TV, smart device…
-Vendor from the MAC address, private addresses of phones, virtual machines
-Open TCP ports and service identification, in three profiles: quick, standard, deep
-SSL / TLS audit graded A to F, with the list of certificates to renew
-Windows, Samba and Mac shares, and those readable without a password
-Public IP address and active port forwards of the router (UPnP IGD, NAT-PMP)
-Warns when the router lets any device open a port to the Internet
-SNMP v1, v2c and v3: system, interfaces, printer supplies, UPS
-Network topology: LLDP and CDP neighbors, switch port of each device
-Listens to mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR and vendor announcements
-Periodic monitoring with a Windows notification when a device appears or disappears
-History and comparison of two scans
-Name, notes and corrected type for each device, kept from one scan to the next
-Direct actions: web interface, Remote Desktop, SSH, continuous ping, traceroute, Wake-on-LAN
-CSV and JSON export, printable HTML report
-No telemetry, no account, no call to the Internet: everything stays on your PC
-Read-only, with no administrator rights and no driver
-In English and French, light or dark theme, built-in demo network
+Finds every device connected to your network in seconds
+Shows the name, brand and type of each device
+Lists the open ports and services of each device
+Checks SSL / TLS security and flags certificates to renew
+Spots shared folders that can be read without a password
+Shows the ports your router opens to the Internet
+Warns you when a device appears or disappears
+Keeps a history and compares two scans
+Exports to CSV, JSON or a printable report
+No telemetry, no account: everything stays on your PC
 ```
 
 ### Search terms
