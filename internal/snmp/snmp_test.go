@@ -3,6 +3,7 @@ package snmp
 import (
 	"context"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -478,15 +479,21 @@ func TestProbeUPS(t *testing.T) {
 // --- Détection ---------------------------------------------------------------
 
 func TestProbeNoAgent(t *testing.T) {
-	// Port fermé : l'ICMP « port inaccessible » doit éviter d'attendre.
+	// Port fermé : l'ICMP « port inaccessible » doit éviter d'attendre. Sous
+	// Windows, Go désactive ce signalement sur ses sockets UDP
+	// (SIO_UDP_CONNRESET) : la sonde attend son délai, sans se tromper.
 	cfg := Config{Port: closedPort(t), Communities: []string{"public", "private"}, Timeout: 2 * time.Second}
+	limit := time.Second
+	if runtime.GOOS == "windows" {
+		limit = cfg.Timeout + time.Second
+	}
 	start := time.Now()
 	info, err := Probe(context.Background(), "127.0.0.1", cfg, DepthFull)
 	if info != nil || err != nil {
 		t.Fatalf("port fermé: info=%v err=%v", info, err)
 	}
-	if d := time.Since(start); d > time.Second {
-		t.Errorf("port fermé: %v, attendu un retour immédiat", d)
+	if d := time.Since(start); d > limit {
+		t.Errorf("port fermé: %v, attendu au plus %v", d, limit)
 	}
 
 	// Hôte muet : environ un délai, pas davantage, quel que soit le nombre

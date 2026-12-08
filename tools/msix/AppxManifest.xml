@@ -60,20 +60,24 @@
             <desktop:ExecutionAlias Alias="lanterne.exe"/>
           </uap3:AppExecutionAlias>
         </uap3:Extension>
-        <!--
-          Règle de pare-feu posée à l'installation : Windows ne pose donc pas
-          la question au premier scan. Elle laisse entrer l'UDP vers Lanterne
-          seulement : ce sont les réponses et les annonces des appareils
-          (mDNS, SSDP, NetBIOS, WS-Discovery...). Aucun port TCP n'est ouvert.
-          « all » parce que Windows classe par défaut un nouveau réseau, même
-          domestique, comme « public ».
-        -->
-        <desktop2:Extension Category="windows.firewallRules">
-          <desktop2:FirewallRules Executable="Lanterne.exe">
-            <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="all"/>
-          </desktop2:FirewallRules>
-        </desktop2:Extension>
       </Extensions>
     </Application>
   </Applications>
+
+  <!--
+    Règle de pare-feu posée à l'installation : Windows ne pose donc pas la
+    question au premier scan. Elle laisse entrer l'UDP vers Lanterne
+    seulement : ce sont les réponses et les annonces des appareils (mDNS,
+    SSDP, NetBIOS, WS-Discovery...). Aucun port TCP n'est ouvert. « all »
+    parce que Windows classe par défaut un nouveau réseau, même domestique,
+    comme « public ». Cette extension se déclare au niveau du paquet, pas de
+    l'application : MakeAppx refuse le manifeste sinon.
+  -->
+  <Extensions>
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="Lanterne.exe">
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="all"/>
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
 </Package>

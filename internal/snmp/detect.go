@@ -139,7 +139,9 @@ type communityAttempt struct {
 // detectCommunities envoie, depuis une seule socket, une requête GET par
 // couple (communauté, version) et retient la réponse la plus prioritaire.
 // refused vaut true si l'hôte a signalé que le port est fermé (ICMP port
-// inaccessible), ce qui évite d'attendre tout le délai.
+// inaccessible), ce qui évite d'attendre tout le délai. Sous Windows, Go
+// désactive ce signalement sur ses sockets UDP (SIO_UDP_CONNRESET) : un port
+// fermé y reste silencieux et la sonde attend son délai.
 func detectCommunities(ctx context.Context, ip string, port int, communities []string, budget time.Duration) (cred *credential, refused bool) {
 	raddr, err := net.ResolveUDPAddr("udp", net.JoinHostPort(ip, strconv.Itoa(port)))
 	if err != nil || raddr.IP == nil {
@@ -272,8 +274,8 @@ func detectCommunities(ctx context.Context, ip string, port int, communities []s
 				break
 			}
 			if isRefusal(err) {
-				// Windows remonte l'ICMP « port inaccessible » sur la socket
-				// non connectée elle-même.
+				// Un système qui remonte l'ICMP « port inaccessible » sur la
+				// socket non connectée elle-même.
 				return nil, true
 			}
 			break

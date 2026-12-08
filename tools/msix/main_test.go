@@ -147,17 +147,23 @@ type manifestXML struct {
 			Extensions struct {
 				Extension []struct {
 					Category string `xml:"Category,attr"`
-					Firewall struct {
-						Executable string `xml:"Executable,attr"`
-						Rule       []struct {
-							Direction string `xml:"Direction,attr"`
-							Protocol  string `xml:"IPProtocol,attr"`
-							Profile   string `xml:"Profile,attr"`
-						} `xml:"Rule"`
-					} `xml:"FirewallRules"`
 				} `xml:"Extension"`
 			}
 		}
+	}
+	// Extensions du paquet lui-même (et non de l'application).
+	Extensions struct {
+		Extension []struct {
+			Category string `xml:"Category,attr"`
+			Firewall struct {
+				Executable string `xml:"Executable,attr"`
+				Rule       []struct {
+					Direction string `xml:"Direction,attr"`
+					Protocol  string `xml:"IPProtocol,attr"`
+					Profile   string `xml:"Profile,attr"`
+				} `xml:"Rule"`
+			} `xml:"FirewallRules"`
+		} `xml:"Extension"`
 	}
 }
 
@@ -243,9 +249,16 @@ func TestRun(t *testing.T) {
 			t.Errorf("%s : %d images, attendu %d", arch, len(images), n)
 		}
 
-		// La règle de pare-feu : de l'UDP entrant, rien d'autre.
-		var rules int
+		// La règle de pare-feu : de l'UDP entrant, rien d'autre. Elle se
+		// déclare au niveau du paquet : MakeAppx refuse le manifeste si elle
+		// figure parmi les extensions de l'application.
 		for _, ext := range app.Extensions.Extension {
+			if ext.Category == "windows.firewallRules" {
+				t.Errorf("%s : règle de pare-feu déclarée dans l'application", arch)
+			}
+		}
+		var rules int
+		for _, ext := range m.Extensions.Extension {
 			if ext.Category != "windows.firewallRules" {
 				continue
 			}
