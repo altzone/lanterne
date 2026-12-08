@@ -9,6 +9,14 @@ import { Button, Modal, Spinner } from "./ui";
 
 const close = () => setState({ dialog: null });
 
+// Hauteur du graphique de ping : la première valeur « ronde » qui contient la
+// plus longue réponse affichée. Une échelle collée au maximum ferait d'un
+// réseau filaire à 1 ou 2 ms une suite de barres pleines.
+const PING_SCALES = [5, 10, 20, 50, 100, 200, 500, 1000];
+function pingScale(maxMs: number): number {
+  return PING_SCALES.find((s) => s >= maxMs) ?? Math.ceil(maxMs / 1000) * 1000;
+}
+
 function PingDialog({ ip, name }: { ip: string; name?: string }) {
   const [replies, setReplies] = useState<PingReply[]>([]);
 
@@ -31,7 +39,7 @@ function PingDialog({ ip, name }: { ip: string; name?: string }) {
   const max = rtts.length ? Math.max(...rtts) : 0;
   const last = replies[replies.length - 1];
   const window60 = replies.slice(-60);
-  const scale = Math.max(1, ...window60.map((r) => r.rttMs ?? 0));
+  const scale = pingScale(Math.max(0, ...window60.map((r) => r.rttMs ?? 0)));
 
   return (
     <Modal title={t("ping.title", { ip }) + (name ? ` · ${name}` : "")} onClose={close} width={560}>
@@ -46,12 +54,15 @@ function PingDialog({ ip, name }: { ip: string; name?: string }) {
         {last?.ok && last.ttl ? <span className="dim">TTL {last.ttl}</span> : null}
       </div>
       <div className="ping-chart" aria-hidden>
-        {Array.from({ length: 60 }).map((_, i) => {
-          const r = window60[i - (60 - window60.length)];
-          if (!r) return <span key={i} className="bar empty" />;
-          if (!r.ok) return <span key={i} className="bar lost" title={t("ping.timeout")} />;
-          return <span key={i} className="bar" style={{ height: `${Math.max(6, ((r.rttMs ?? 0) / scale) * 100)}%` }} title={fmtRtt(r.rttMs)} />;
-        })}
+        <span className="ping-scale">{fmtRtt(scale)}</span>
+        <div className="ping-bars">
+          {Array.from({ length: 60 }).map((_, i) => {
+            const r = window60[i - (60 - window60.length)];
+            if (!r) return <span key={i} className="ping-bar is-blank" />;
+            if (!r.ok) return <span key={i} className="ping-bar is-lost" title={t("ping.timeout")} />;
+            return <span key={i} className="ping-bar" style={{ height: `${Math.max(4, ((r.rttMs ?? 0) / scale) * 100)}%` }} title={fmtRtt(r.rttMs)} />;
+          })}
+        </div>
       </div>
       <dl className="stats">
         <div>

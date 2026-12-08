@@ -1094,7 +1094,7 @@ button.dev-chip:hover { border-color: var(--border-strong); background: var(--su
 
 /* surveillance */
 .monitor .form-grid { margin-bottom: 14px; }
-.stats { display: flex; gap: 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .stats dt { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-faint); }
 .stats dd { font: 600 16px var(--font-display); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .events { display: flex; flex-direction: column; }
@@ -1184,19 +1184,35 @@ button.dev-chip:hover { border-color: var(--border-strong); background: var(--su
 .ping-now { display: flex; align-items: baseline; gap: 12px; min-height: 40px; }
 .ping-value { font: 600 28px var(--font-display); font-variant-numeric: tabular-nums; }
 .ping-chart {
-  display: grid;
-  grid-template-columns: repeat(60, 1fr);
-  gap: 2px;
-  align-items: end;
-  height: 84px;
+  position: relative;
   margin-top: 8px;
-  padding: 6px;
+  padding: 18px 6px 6px;
   background: var(--bg);
   border-radius: var(--radius);
+  overflow: hidden;
 }
-.bar { background: var(--accent); border-radius: 2px 2px 0 0; min-height: 3px; }
-.bar.empty { background: var(--surface-3); height: 3px; }
-.bar.lost { background: var(--danger); height: 100%; opacity: 0.55; }
+/* La valeur du haut du graphique, posée sur un trait qui la matérialise. */
+.ping-scale {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.ping-bars {
+  display: grid;
+  grid-template-columns: repeat(60, minmax(0, 1fr));
+  gap: 2px;
+  align-items: end;
+  height: 72px;
+  border-top: 1px dashed var(--border-strong);
+}
+/* Noms propres au graphique : une classe générique (« empty ») héritait de la
+   mise en page des écrans vides et gonflait chaque barre en un grand carré. */
+.ping-bar { background: var(--accent); border-radius: 2px 2px 0 0; min-height: 3px; }
+.ping-bar.is-blank { background: var(--surface-3); height: 3px; }
+.ping-bar.is-lost { background: var(--danger); height: 100%; opacity: 0.55; }
 .hops { display: flex; flex-direction: column; }
 .hops li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 80px; gap: 10px; align-items: center; height: 28px; border-bottom: 1px solid var(--border); }
 .hops li.is-final .hop-ip { color: var(--ok); font-weight: 600; }

@@ -3,6 +3,11 @@
 Les exécutables de chaque version sont sur la page des [versions](https://github.com/altzone/lanterne/releases).
 The executables of each version are on the [releases](https://github.com/altzone/lanterne/releases) page.
 
+## À venir · Unreleased
+
+- **Ping continu** : pendant la première minute, le graphique affichait de grands carrés qui débordaient de la fenêtre. Il est corrigé, et son échelle est maintenant indiquée (5 ms, 10 ms, 20 ms…).
+- **Continuous ping**: during the first minute, the chart showed large squares that overflowed the window. It is fixed, and its scale is now shown (5 ms, 10 ms, 20 ms…).
+
 ## 1.0.1
 
 **Français** — première version publiée.
