@@ -23,7 +23,7 @@ Lanterne finds everything connected to your network — computers, phones, print
 
 ## Download
 
-**From the Microsoft Store** (the easiest way): [Lan-terne in the Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93). It installs without a Windows warning and updates automatically. It is the same application; "Lan-terne" is its name in the Store.
+**From the Microsoft Store** (the easiest way): [Lan-terne in the Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93). It installs without a Windows warning or a firewall prompt, and updates automatically. It is the same application; "Lan-terne" is its name in the Store.
 
 **As a direct download**, a standalone executable:
 

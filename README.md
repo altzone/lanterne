@@ -23,7 +23,7 @@ Lanterne trouve tout ce qui est branché sur votre réseau — ordinateurs, tél
 
 ## Télécharger
 
-**Par le Microsoft Store** (le plus simple) : [Lan-terne dans le Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93). L'installation se fait sans avertissement de Windows et les mises à jour sont automatiques. C'est la même application ; « Lan-terne » est son nom dans le Store.
+**Par le Microsoft Store** (le plus simple) : [Lan-terne dans le Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93). L'installation se fait sans avertissement de Windows ni question du pare-feu, et les mises à jour sont automatiques. C'est la même application ; « Lan-terne » est son nom dans le Store.
 
 **Par téléchargement direct**, un exécutable seul :
 

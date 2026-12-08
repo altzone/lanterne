@@ -37,7 +37,7 @@ Le paquet est un `.msixbundle` qui réunit la version x64 et la version ARM64 ; 
 - **Diagnostic sans fenêtre.** `lanterne --diag` ; le rapport ne peut pas être écrit à côté de l'exécutable (dossier protégé), il va dans le dossier temporaire et s'ouvre dans le Bloc-notes. Sa première ligne indique « paquet … ».
 - **WebView2.** Présent d'origine sur Windows 11 et sur un Windows 10 à jour ; le paquet ne l'installe pas.
 
-À chaque envoi, l'intégration continue fabrique le paquet avec les outils de Microsoft, l'installe sur un Windows x64 et y lance le diagnostic sous l'identité du paquet. Le pare-feu, les notifications et le dossier de données restent à vérifier à la main sur un poste de bureau (voir « Essayer sur son poste »).
+À chaque envoi, l'intégration continue fabrique le paquet avec les outils de Microsoft, l'installe sur un Windows x64 et y lance le diagnostic sous l'identité du paquet. Vérifié sur un PC avec la version installée depuis le Store (décembre 2026) : le premier scan ne fait pas apparaître la question du pare-feu. Les notifications et le dossier de données restent à vérifier à la main (voir « Essayer sur son poste »).
 
 ## Étapes dans le Partner Center
 
