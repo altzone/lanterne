@@ -1,10 +1,15 @@
 name: Publication
 
-# Pousser une étiquette « v1.2.3 » construit les deux exécutables Windows sur
-# une machine de GitHub, à partir des sources de cette étiquette, et les
-# publie sur la page des versions avec leurs sommes de contrôle. Les notes
-# viennent de la section « ## 1.2.3 » de CHANGELOG.md.
+# Construit les deux exécutables Windows sur une machine de GitHub, à partir
+# des sources, et les publie sur la page des versions avec leurs sommes de
+# contrôle. Les notes viennent de la section « ## 1.2.3 » de CHANGELOG.md.
+#
+# Deux façons de publier la version inscrite dans wails.json :
+#   - onglet Actions → Publication → « Run workflow » : l'étiquette v1.2.3
+#     est créée sur le commit publié ;
+#   - pousser soi-même l'étiquette v1.2.3.
 on:
+  workflow_dispatch:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
@@ -12,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: publication-${{ github.ref }}
+  group: publication
   cancel-in-progress: false
 
 jobs:
@@ -34,15 +39,32 @@ jobs:
       # journal des versions doit en parler : sinon rien n'est publié.
       - name: Version et notes
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           declared="$(node -p "require('./wails.json').info.productVersion")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+          elif [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            tag="v$declared"
+          else
+            echo "::error::Une version se publie depuis la branche $DEFAULT_BRANCH, pas depuis $GITHUB_REF_NAME."
+            exit 1
+          fi
+          version="${tag#v}"
           if [ "$version" != "$declared" ]; then
-            echo "::error::L'étiquette $GITHUB_REF_NAME ne correspond pas à la version $declared de wails.json."
+            echo "::error::L'étiquette $tag ne correspond pas à la version $declared de wails.json."
             exit 1
           fi
           if ! tr -d '\r' < app/app.go | grep -q "^var Version = \"$version\"$"; then
             echo "::error::app/app.go ne porte pas la version $version."
+            exit 1
+          fi
+          # Une version publiée ne change plus : on ne remplace ses fichiers
+          # que par ceux du même commit.
+          if published="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$tag" --jq .sha 2> /dev/null)" && [ "$published" != "$GITHUB_SHA" ]; then
+            echo "::error::La version $version est déjà publiée depuis un autre commit. Changez le numéro de version (wails.json, app/app.go, frontend/package.json) et ajoutez sa section à CHANGELOG.md."
             exit 1
           fi
           tr -d '\r' < CHANGELOG.md | awk -v title="## $version" '$0 == title {on = 1; next} /^## / {on = 0} on' > notes-version.md
@@ -52,6 +74,7 @@ jobs:
           fi
           tr -d '\r' < .github/release-footer.md >> notes-version.md
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
       - name: Interface
         working-directory: frontend
         run: |
@@ -97,10 +120,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files="build/bin/Lanterne-amd64.exe build/bin/Lanterne-arm64.exe build/bin/SHA256SUMS.txt"
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            # Nouvelle exécution pour une version déjà publiée : les fichiers sont remplacés.
-            gh release upload "$GITHUB_REF_NAME" $files --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "Lanterne $VERSION" --notes-file notes-version.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Nouvelle exécution pour la même version, depuis le même commit :
+            # les fichiers sont remplacés.
+            gh release upload "$TAG" $files --clobber
+            gh release edit "$TAG" --title "Lanterne $VERSION" --notes-file notes-version.md
           else
-            gh release create "$GITHUB_REF_NAME" $files --title "Lanterne $VERSION" --notes-file notes-version.md --verify-tag
+            # --target : si l'étiquette n'existe pas encore, elle est créée
+            # sur le commit qui vient d'être construit.
+            gh release create "$TAG" $files --title "Lanterne $VERSION" --notes-file notes-version.md --target "$GITHUB_SHA"
           fi
+          echo "Version publiée : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

@@ -137,7 +137,7 @@ go run ./cmd/lanterne-dev -demo
 
 Puis ouvrez <http://127.0.0.1:8765>.
 
-Publier une version : mettre le numéro à jour (`wails.json`, `app/app.go`, `frontend/package.json`), ajouter sa section à `CHANGELOG.md`, puis pousser l'étiquette `v1.2.3`. GitHub construit les exécutables et crée la page de la version.
+Publier une version : mettre le numéro à jour (`wails.json`, `app/app.go`, `frontend/package.json`), ajouter sa section à `CHANGELOG.md`, puis lancer **Publication** dans l'onglet [Actions](https://github.com/altzone/lanterne/actions/workflows/release.yml) (*Run workflow*), ou pousser l'étiquette `v1.2.3`. GitHub construit les exécutables, vérifie qu'ils démarrent et crée la page de la version.
 
 <details>
 <summary>Organisation du dépôt</summary>

@@ -137,7 +137,7 @@ go run ./cmd/lanterne-dev -demo
 
 Then open <http://127.0.0.1:8765>.
 
-To publish a version: update the number (`wails.json`, `app/app.go`, `frontend/package.json`), add its section to `CHANGELOG.md`, then push the tag `v1.2.3`. GitHub builds the executables and creates the release page.
+To publish a version: update the number (`wails.json`, `app/app.go`, `frontend/package.json`), add its section to `CHANGELOG.md`, then run **Publication** from the [Actions](https://github.com/altzone/lanterne/actions/workflows/release.yml) tab (*Run workflow*), or push the tag `v1.2.3`. GitHub builds the executables, checks that they start and creates the release page.
 
 <details>
 <summary>Repository layout</summary>
