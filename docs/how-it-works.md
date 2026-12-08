@@ -99,7 +99,16 @@ When several routers share the gateway address, it carries a reserved MAC addres
 
 **HSRP** and **GLBP** announce themselves over UDP multicast: during a scan and in the *Discovery* view, Lanterne listens to them and records on each router its group, state (Active, Standby…), priority and virtual address. **RIP** is listened to likewise, and queried: the answer lists the advertised routes.
 
-VRRP, OSPF, EIGRP and IS-IS do not use UDP: without administrator rights, Windows does not let them be heard. VRRP and CARP are therefore recognised from the MAC address alone.
+VRRP, OSPF, EIGRP and IS-IS do not use UDP: without administrator rights, Windows does not let them be heard. On the link, VRRP and CARP are therefore recognised from the MAC address alone.
+
+What the link does not let you hear, the router tells when it answers **SNMP**. During a standard or deep scan, Lanterne reads the standard tables on devices that route (`ipForwarding`) and shows them in the *Routing* tab of the device sheet:
+
+- **VRRP** (VRRP-MIB and VRRPV3-MIB) and, on Cisco equipment, **HSRP** (CISCO-HSRP-MIB): group, interface, state, priority, preemption, virtual addresses and MAC, active and standby router;
+- **OSPF** (OSPF-MIB): router ID, role (ABR, ASBR), areas, interfaces with cost and designated router, neighbours with the adjacency state;
+- **BGP** (BGP4-MIB): local AS, peers, remote AS, session state and age;
+- the IPv4 **routing table** (`ipCidrRouteTable`, failing that `inetCidrRouteTable` then `ipRouteTable`): destination, next hop, interface, origin. Reading stops at 256 routes, so as not to pull a full Internet table.
+
+These are ordinary SNMP reads: Lanterne forms no adjacency, advertises no route and writes nothing to the router. States are shown in the protocols' own terms (Full, Established, Master…).
 
 ## Shares and credentials
 

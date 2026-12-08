@@ -52,7 +52,7 @@ Get-FileHash .\Lanterne-amd64.exe
 - **Dire ce que c'est** : routeur, switch, point d'accès, NAS, imprimante, caméra, téléphone, TV, console, onduleur, objet connecté… avec un indice de confiance et les indices retenus. Un type corrigé à la main peut s'appliquer à tout un constructeur ou à un modèle.
 - **Lister les services** : ports TCP ouverts puis identification active (SSH, HTTP, SMB, RDP, bases de données, MQTT, RTSP, SIP, IPP…). Trois profils : rapide, standard, approfondi.
 - **Auditer SSL / TLS** : certificat, chaîne de confiance, concordance du nom, versions SSL 2.0 à TLS 1.3, suites faibles, STARTTLS. Une note de A à F et la liste des certificats à renouveler.
-- **Lire le SNMP** (v1, v2c, v3) : système, interfaces, consommables d'imprimante, onduleurs, et la **topologie** — voisins LLDP et CDP, port de switch de chaque appareil.
+- **Lire le SNMP** (v1, v2c, v3) : système, interfaces, consommables d'imprimante, onduleurs, la **topologie** — voisins LLDP et CDP, port de switch de chaque appareil — et le **routage** des routeurs : groupes VRRP et HSRP, voisins OSPF, sessions BGP, table de routage.
 - **Écouter les annonces** : mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.
 - **Repérer les routeurs redondants** : VRRP, CARP, HSRP et GLBP reconnus à l'adresse MAC de la passerelle ; annonces HSRP, GLBP et RIP écoutées sur le lien.
 - **Interroger la box** (UPnP IGD, NAT-PMP) : adresse IP publique, état de la connexion, **redirections de ports actives**. Signale un routeur qui laisse n'importe quel appareil ouvrir un port vers Internet.
@@ -69,7 +69,7 @@ Get-FileHash .\Lanterne-amd64.exe
 | ![Adresse MAC privée](docs/img/fr/mac-privee.png) Adresses MAC privées des téléphones | ![Passerelle](docs/img/fr/passerelle.png) Ce que le routeur expose : IP publique, redirections de ports |
 | ![SSL / TLS](docs/img/fr/tls.png) Audit SSL / TLS et certificats | ![Partages](docs/img/fr/partages.png) Partages Windows et Mac, thème clair |
 | ![Topologie](docs/img/fr/topologie.png) Topologie relevée en SNMP, LLDP et CDP | ![Outils](docs/img/fr/outils.png) Boîte à outils : ici le plan d'adressage |
-| ![Terminal](docs/img/fr/terminal.png) Terminal SSH et Telnet intégré | |
+| ![Terminal](docs/img/fr/terminal.png) Terminal SSH et Telnet intégré | ![Routage](docs/img/fr/routage.png) Routage lu en SNMP : VRRP, OSPF, BGP, routes |
 
 Les captures montrent le réseau de démonstration intégré : il se parcourt sans rien scanner, depuis la liste vide ou depuis Réglages → *Afficher le réseau de démonstration*.
 

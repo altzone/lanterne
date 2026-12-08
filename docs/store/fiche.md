@@ -38,7 +38,7 @@ CE QUE CHAQUE APPAREIL EXPOSE
 • Ce que la box laisse passer : adresse IP publique, redirections de ports actives, et une alerte si n'importe quel appareil peut ouvrir un port vers Internet.
 
 POUR ALLER PLUS LOIN
-• SNMP v1, v2c et v3 : système, interfaces, consommables d'imprimante, onduleurs, et la topologie du réseau (voisins LLDP et CDP, port de switch de chaque appareil).
+• SNMP v1, v2c et v3 : système, interfaces, consommables d'imprimante, onduleurs, la topologie du réseau (voisins LLDP et CDP, port de switch de chaque appareil) et le routage des routeurs (VRRP, HSRP, OSPF, BGP, table de routage).
 • Écoute des annonces : mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.
 • Surveillance périodique avec notification Windows, historique et comparaison de deux scans.
 • Terminal SSH et Telnet intégré, en onglets, avec vérification de la clé de l'hôte.
@@ -91,6 +91,7 @@ Nouvelle boîte à outils, pour un appareil du scan ou n'importe quelle adresse 
 - Ports TCP : ouvert, fermé ou filtré.
 - DNS, réveil par le réseau avec attente de la réponse, plan d'adressage, calcul de sous-réseau, identification d'une adresse MAC.
 Routeurs redondants : VRRP, CARP, HSRP et GLBP sont reconnus.
+Nouvel onglet « Routage » sur les routeurs qui répondent en SNMP : groupes VRRP et HSRP, voisins OSPF, sessions BGP, table de routage.
 Correction : le graphique du ping continu ne déborde plus de la fenêtre.
 ```
 
@@ -125,7 +126,7 @@ WHAT EACH DEVICE EXPOSES
 • What your router lets through: public IP address, active port forwards, and a warning if any device can open a port to the Internet.
 
 GOING FURTHER
-• SNMP v1, v2c and v3: system, interfaces, printer supplies, UPS, and the network topology (LLDP and CDP neighbors, the switch port of each device).
+• SNMP v1, v2c and v3: system, interfaces, printer supplies, UPS, the network topology (LLDP and CDP neighbors, the switch port of each device) and the routing of routers (VRRP, HSRP, OSPF, BGP, routing table).
 • Listens to announcements: mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.
 • Periodic monitoring with Windows notifications, history, and comparison of two scans.
 • Built-in SSH and Telnet terminal, in tabs, with host key verification.
@@ -178,6 +179,7 @@ New toolbox, for a scanned device or any address:
 - TCP ports: open, closed or filtered.
 - DNS, Wake-on-LAN with waiting for the answer, address plan, subnet calculator, MAC address identification.
 Redundant routers: VRRP, CARP, HSRP and GLBP are recognised.
+New "Routing" tab on routers that answer SNMP: VRRP and HSRP groups, OSPF neighbors, BGP sessions, routing table.
 Fix: the continuous ping chart no longer overflows the window.
 ```
 

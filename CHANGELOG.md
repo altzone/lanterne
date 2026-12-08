@@ -5,7 +5,7 @@ The executables of each version are on the [releases](https://github.com/altzone
 
 ## 1.1.0
 
-**Français** — la boîte à outils et le terminal.
+**Français** — la boîte à outils, le terminal et le routage.
 
 - **Terminal SSH et Telnet intégré.** Une nouvelle vue « Terminal » ouvre des sessions dans des onglets, sans quitter Lanterne : depuis le menu d'un appareil, ou vers n'importe quelle adresse. Mot de passe ou clé privée (OpenSSH, avec ou sans phrase secrète) ; à la première connexion, l'empreinte de la clé de l'hôte est montrée et doit être approuvée, puis vérifiée à chaque fois — une clé qui change arrête tout. Un mode « matériel ancien » admet les algorithmes que de vieux commutateurs demandent encore. Copier, coller, 10 000 lignes d'historique, enregistrement du texte de la session, reconnexion. Aucun mot de passe n'est enregistré. PuTTY, s'il est installé, reste à un clic.
 - **Nouvelle vue « Outils »** : neuf outils pour un appareil du scan ou n'importe quelle adresse, tous en lecture seule.
@@ -13,10 +13,11 @@ The executables of each version are on the [releases](https://github.com/altzone
 - **Services UDP, scan léger.** Vingt-cinq services (DNS, NTP, SNMP, NetBIOS, VPN IPsec et OpenVPN, SIP, IPMI, mDNS, SSDP, RIP, KNX, BACnet…) reçoivent chacun une vraie question de leur protocole ; seul ce qui répond est listé, en deux secondes. Les services trouvés s'ajoutent à la fiche de l'appareil.
 - **Ports TCP** : un port, une liste ou les 65 535 ports d'un hôte. Jusqu'à 64 ports, chacun reçoit son verdict : ouvert, fermé ou filtré.
 - **Routeurs redondants.** L'adresse MAC d'une passerelle dit si c'est un routeur virtuel VRRP (ou CARP), HSRP ou GLBP, et sous quel numéro de groupe. L'écoute des annonces HSRP, GLBP et RIP montre quels routeurs se partagent la passerelle, lequel la tient, avec quelle priorité, et quelles routes sont annoncées.
+- **Onglet « Routage » sur les routeurs.** Quand un routeur répond en SNMP, sa fiche gagne un onglet qui montre ce qu'il sait : groupes **VRRP** et **HSRP** (état, priorité, adresse et MAC virtuelles, routeur actif), **OSPF** (router ID, aires, interfaces, voisins et état de chaque adjacence), **BGP** (AS local, pairs, état et ancienneté de chaque session) et la **table de routage** (256 routes au plus). Lecture seule : Lanterne interroge le routeur, elle ne parle aucun protocole de routage.
 - **DNS** (nom vers adresses, alias, MX, NS, TXT ; adresse vers nom ; serveur au choix), **réveil suivi** (Wake-on-LAN, puis attente de la réponse), **plan d'adressage** (adresses prises et plages libres), **calcul de sous-réseau**, **identification d'une adresse MAC**.
 - **Ping continu** : pendant la première minute, le graphique affichait de grands carrés qui débordaient de la fenêtre. Il est corrigé, et son échelle est maintenant indiquée (5 ms, 10 ms, 20 ms…).
 
-**English** — the toolbox and the terminal.
+**English** — the toolbox, the terminal and routing.
 
 - **Built-in SSH and Telnet terminal.** A new “Terminal” view opens sessions in tabs, without leaving Lanterne: from a device's menu, or to any address. Password or private key (OpenSSH, with or without a passphrase); on the first connection the host key fingerprint is shown and must be approved, then checked every time — a key that changes stops everything. An “old equipment” mode allows the algorithms old switches still require. Copy, paste, 10,000 lines of scrollback, saving the session text, reconnecting. No password is ever saved. PuTTY, if installed, stays one click away.
 - **New “Tools” view**: nine tools for a scanned device or any address, all read-only.
@@ -24,6 +25,7 @@ The executables of each version are on the [releases](https://github.com/altzone
 - **UDP services, light scan.** Twenty-five services (DNS, NTP, SNMP, NetBIOS, IPsec and OpenVPN, SIP, IPMI, mDNS, SSDP, RIP, KNX, BACnet…) each get a genuine question in their own protocol; only what answers is listed, in two seconds. Services found are added to the device panel.
 - **TCP ports**: one port, a list, or all 65,535 ports of a host. Up to 64 ports, each gets its verdict: open, closed or filtered.
 - **Redundant routers.** A gateway's MAC address tells whether it is a VRRP (or CARP), HSRP or GLBP virtual router, and its group number. Listening to HSRP, GLBP and RIP announcements shows which routers share the gateway, which one holds it, with what priority, and which routes are advertised.
+- **“Routing” tab on routers.** When a router answers SNMP, its sheet gains a tab showing what it knows: **VRRP** and **HSRP** groups (state, priority, virtual address and MAC, active router), **OSPF** (router ID, areas, interfaces, neighbours and the state of each adjacency), **BGP** (local AS, peers, state and age of each session) and the **routing table** (256 routes at most). Read-only: Lanterne queries the router, it speaks no routing protocol.
 - **DNS** (name to addresses, aliases, MX, NS, TXT; address to name; server of your choice), **wake and wait** (Wake-on-LAN, then waiting for the answer), **address plan** (used addresses and free ranges), **subnet calculator**, **MAC address identification**.
 - **Continuous ping**: during the first minute, the chart showed large squares that overflowed the window. It is fixed, and its scale is now shown (5 ms, 10 ms, 20 ms…).
 

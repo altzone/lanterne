@@ -21,7 +21,7 @@ export interface ScanForm {
   profile: string;
 }
 
-export type DetailTab = "overview" | "ports" | "tls" | "snmp" | "shares" | "gateway" | "discovery";
+export type DetailTab = "overview" | "ports" | "tls" | "snmp" | "routing" | "shares" | "gateway" | "discovery";
 
 export interface Dialog {
   kind: "ping" | "trace";

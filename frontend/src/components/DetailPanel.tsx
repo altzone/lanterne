@@ -10,6 +10,7 @@ import { canRDP, canShare, canSSH, deviceMenu, openPing, openSSH, openWeb, resca
 import { TypeIcon } from "./Icons";
 import { Badge, Button, MenuButton, Tabs } from "./ui";
 import { Overview } from "./detail/Overview";
+import { RoutingTab } from "./detail/RoutingTab";
 import { Services } from "./detail/Services";
 import { TLSTab } from "./detail/TLSTab";
 import { SNMPTab } from "./detail/SNMPTab";
@@ -34,6 +35,7 @@ export function DetailPanel({ device: d, onClose }: { device: Device; onClose: (
   ];
   // Les onglets facultatifs n'apparaissent que s'ils ont quelque chose à montrer.
   if (d.snmp) tabs.push({ id: "snmp", label: t("detail.snmp") });
+  if (d.snmp?.routing) tabs.push({ id: "routing", label: t("detail.routing") });
   if (shareCount > 0 || d.shares?.errors?.length) tabs.push({ id: "shares", label: t("detail.shares"), count: shareCount, alert: openShares(d).length ? "warning" : "" });
   if (d.gateway || d.isGateway) tabs.push({ id: "gateway", label: t("detail.gateway"), count: d.gateway?.portMappings?.length, alert: d.gateway?.allowsPortMapping ? "warning" : "" });
   tabs.push({ id: "discovery", label: t("detail.discovery"), count: announces });
@@ -99,6 +101,7 @@ export function DetailPanel({ device: d, onClose }: { device: Device; onClose: (
         {tab === "ports" && <Services d={d} />}
         {tab === "tls" && <TLSTab d={d} />}
         {tab === "snmp" && <SNMPTab d={d} />}
+        {tab === "routing" && <RoutingTab d={d} />}
         {tab === "shares" && <SharesTab d={d} />}
         {tab === "gateway" && <GatewayTab d={d} />}
         {tab === "discovery" && <Announcements d={d} />}

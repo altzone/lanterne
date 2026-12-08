@@ -140,6 +140,7 @@ func Probe(ctx context.Context, ip string, cfg Config, depth Depth) (info *model
 			{"printer", c.printer},
 			{"ups", c.ups},
 			{"host", c.host},
+			{"routing", c.routing},
 		}
 		for _, st := range steps {
 			if !s.usable() {

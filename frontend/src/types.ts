@@ -225,6 +225,99 @@ export interface SNMPTopology {
   errors?: string[];
 }
 
+export interface OSPFArea {
+  id: string;
+  kind?: string;
+  spfRuns?: number;
+  lsaCount?: number;
+}
+
+export interface OSPFInterface {
+  ip: string;
+  ifIndex?: number;
+  area?: string;
+  kind?: string;
+  state?: string;
+  cost?: number;
+  priority?: number;
+  helloSeconds?: number;
+  deadSeconds?: number;
+  designatedIp?: string;
+  backupIp?: string;
+  adminDisabled?: boolean;
+}
+
+export interface OSPFNeighbor {
+  ip: string;
+  routerId?: string;
+  state?: string;
+  priority?: number;
+  events?: number;
+}
+
+export interface OSPFInfo {
+  routerId?: string;
+  enabled?: boolean;
+  areaBorder?: boolean;
+  asBorder?: boolean;
+  areas?: OSPFArea[];
+  interfaces?: OSPFInterface[];
+  neighbors?: OSPFNeighbor[];
+}
+
+export interface BGPPeer {
+  ip: string;
+  remoteAs?: number;
+  routerId?: string;
+  state?: string;
+  adminDown?: boolean;
+  establishedSeconds?: number;
+  inUpdates?: number;
+  outUpdates?: number;
+  localIp?: string;
+}
+
+export interface BGPInfo {
+  localAs?: number;
+  routerId?: string;
+  peers?: BGPPeer[];
+}
+
+/** Groupe de passerelle redondante lu par SNMP (VRRP, VRRPv3, HSRP). */
+export interface FHRPGroup {
+  protocol: string;
+  group: number;
+  ifIndex?: number;
+  ifName?: string;
+  state?: string;
+  priority?: number;
+  preempt?: boolean;
+  virtualIps?: string[];
+  virtualMac?: string;
+  masterIp?: string;
+  standbyIp?: string;
+  uptimeSeconds?: number;
+}
+
+export interface SNMPRoute {
+  dest: string;
+  nextHop?: string;
+  ifIndex?: number;
+  ifName?: string;
+  proto?: string;
+  kind?: string;
+  metric?: number;
+  ageSeconds?: number;
+}
+
+export interface SNMPRouting {
+  ospf?: OSPFInfo;
+  bgp?: BGPInfo;
+  redundancy?: FHRPGroup[];
+  routes?: SNMPRoute[];
+  routesTruncated?: boolean;
+}
+
 export interface SNMPInfo {
   version: string;
   community?: string;
@@ -248,6 +341,7 @@ export interface SNMPInfo {
   printer?: PrinterInfo;
   ups?: UPSInfo;
   host?: HostResources;
+  routing?: SNMPRouting;
   topology?: SNMPTopology;
   collectedAt: string;
   errors?: string[];

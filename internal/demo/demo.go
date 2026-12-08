@@ -97,6 +97,46 @@ func gateway(now time.Time) *m.GatewayInfo {
 	}
 }
 
+// routing décrit le routage du routeur de démonstration : une passerelle
+// virtuelle VRRP, OSPF vers le commutateur et le site distant, deux sessions
+// BGP dont une tombée, et la table de routage qui en résulte.
+func routing() *m.SNMPRouting {
+	return &m.SNMPRouting{
+		Redundancy: []m.FHRPGroup{{
+			Protocol: "VRRP", Group: 1, IfIndex: 10, IfName: "bridge", State: "Master", Priority: 200, Preempt: true,
+			VirtualIPs: []string{"192.168.1.254"}, VirtualMAC: "00:00:5E:00:01:01", MasterIP: "192.168.1.1", UptimeSeconds: 3563400,
+		}},
+		OSPF: &m.OSPFInfo{
+			RouterID: "10.255.255.1", Enabled: true, ASBorder: true,
+			Areas: []m.OSPFArea{{ID: "0.0.0.0", Kind: "normal", SPFRuns: 37, LSACount: 14}},
+			Interfaces: []m.OSPFInterface{
+				{IP: "10.255.0.1", IfIndex: 12, Area: "0.0.0.0", Kind: "point-to-point", State: "Point-to-Point", Cost: 100, Priority: 1, HelloSeconds: 10, DeadSeconds: 40},
+				{IP: "192.168.1.1", IfIndex: 10, Area: "0.0.0.0", Kind: "broadcast", State: "DR", Cost: 10, Priority: 100, HelloSeconds: 10, DeadSeconds: 40, DesignatedIP: "192.168.1.1", BackupIP: "192.168.1.2"},
+			},
+			Neighbors: []m.OSPFNeighbor{
+				{IP: "10.255.0.2", RouterID: "10.255.255.10", State: "Full", Priority: 1, Events: 12},
+				{IP: "192.168.1.2", RouterID: "10.255.255.2", State: "Full", Priority: 1, Events: 6},
+			},
+		},
+		BGP: &m.BGPInfo{
+			LocalAS: 65001, RouterID: "10.255.255.1",
+			Peers: []m.BGPPeer{
+				{IP: "10.255.0.2", RemoteAS: 65010, RouterID: "10.255.255.10", State: "Established", EstablishedSeconds: 1047600, InUpdates: 214, OutUpdates: 187, LocalIP: "10.255.0.1"},
+				{IP: "10.255.4.2", RemoteAS: 65020, State: "Active", LocalIP: "10.255.4.1"},
+			},
+		},
+		Routes: []m.SNMPRoute{
+			{Dest: "0.0.0.0/0", NextHop: "82.64.12.254", IfIndex: 1, IfName: "ether1", Proto: "static", Kind: "remote", Metric: 1},
+			{Dest: "10.20.0.0/24", NextHop: "10.255.0.2", IfIndex: 12, IfName: "wg-lyon", Proto: "ospf", Kind: "remote", Metric: 110, AgeSeconds: 1047500},
+			{Dest: "10.30.0.0/24", NextHop: "10.255.0.2", IfIndex: 12, IfName: "wg-lyon", Proto: "bgp", Kind: "remote", Metric: 20, AgeSeconds: 1047300},
+			{Dest: "10.255.0.0/30", IfIndex: 12, IfName: "wg-lyon", Proto: "local", Kind: "local"},
+			{Dest: "82.64.12.0/24", IfIndex: 1, IfName: "ether1", Proto: "local", Kind: "local"},
+			{Dest: "192.168.1.0/24", IfIndex: 10, IfName: "bridge", Proto: "local", Kind: "local"},
+			{Dest: "192.168.50.0/24", NextHop: "192.168.1.2", IfIndex: 10, IfName: "bridge", Proto: "ospf", Kind: "remote", Metric: 20, AgeSeconds: 3562000},
+		},
+	}
+}
+
 // Snapshot retourne le réseau de démonstration, classé et prêt à afficher.
 func Snapshot() m.Snapshot {
 	now := time.Now()
@@ -155,7 +195,9 @@ func Snapshot() m.Snapshot {
 					{Index: 3, Name: "ether3", Type: 6, TypeName: "ethernetCsmacd", MTU: 1500, AdminUp: true, OperUp: false},
 					{Index: 9, Name: "sfp-sfpplus1", Type: 6, TypeName: "ethernetCsmacd", MTU: 1500, AdminUp: true, OperUp: false},
 					{Index: 10, Name: "bridge", Type: 209, TypeName: "bridge", MTU: 1500, AdminUp: true, OperUp: true, IPs: []string{"192.168.1.1/24"}},
+					{Index: 12, Name: "wg-lyon", Alias: "Site de Lyon", Type: 131, TypeName: "tunnel", MTU: 1420, AdminUp: true, OperUp: true, InOctets: 9127743100, OutOctets: 4213377121, IPs: []string{"10.255.0.1/30"}},
 				},
+				Routing:     routing(),
 				Topology:    &m.SNMPTopology{CollectedAt: now},
 				CollectedAt: now,
 			},

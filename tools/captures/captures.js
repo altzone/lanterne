@@ -29,8 +29,8 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
     process.exit(2);
   }
   const L = lang === 'en'
-    ? { locale: 'en-US', topo: 'Topology', shares: 'Shares', tools: 'Tools', plan: 'Address plan', terminal: 'Terminal' }
-    : { locale: 'fr-FR', topo: 'Topologie', shares: 'Partages', tools: 'Outils', plan: "Plan d'adressage", terminal: 'Terminal' };
+    ? { locale: 'en-US', topo: 'Topology', shares: 'Shares', tools: 'Tools', plan: 'Address plan', terminal: 'Terminal', routing: 'Routing' }
+    : { locale: 'fr-FR', topo: 'Topologie', shares: 'Partages', tools: 'Outils', plan: "Plan d'adressage", terminal: 'Terminal', routing: 'Routage' };
   const browser = await chromium.launch();
   const errors = [];
 
@@ -68,6 +68,8 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
   await page.waitForTimeout(200);
   await tab(page, 'Internet').click();
   await shot(page, 'passerelle');
+  await tab(page, L.routing).click();
+  await shot(page, 'routage');
   await row(page, 'SRV-AD01').click();
   await page.waitForTimeout(200);
   await tab(page, 'SSL').click();
