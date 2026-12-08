@@ -98,10 +98,12 @@ jobs:
           $null = $p.Handle
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "le diagnostic ne se termine pas" }
           if (Test-Path $report) { Get-Content $report -Encoding UTF8 } else { throw "aucun rapport produit" }
+          # crash.log commence par une ligne « # Lanterne … » qui dit qui
+          # l'a écrit ; tout ce qui suit est la trace d'un arrêt anormal.
           $crash = Join-Path $env:APPDATA 'Lanterne\crash.log'
-          if ((Test-Path $crash) -and (Get-Item $crash).Length -gt 0) {
-            Get-Content $crash -Encoding UTF8
-            throw "arrêt anormal pendant le diagnostic"
+          if (Test-Path $crash) {
+            $trace = @(Get-Content $crash -Encoding UTF8 | Where-Object { $_.Trim() -and -not $_.StartsWith('# ') })
+            if ($trace.Count -gt 0) { $trace; throw "arrêt anormal pendant le diagnostic" }
           }
           # 0 : tout est bon ; 1 : au moins une vérification en échec (lue dans le rapport).
           if ($p.ExitCode -notin 0, 1) { throw "code de sortie inattendu : $($p.ExitCode)" }
@@ -179,9 +181,9 @@ jobs:
             throw "Lanterne ne se voit pas comme un paquet"
           }
           $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalCache\Roaming\Lanterne\crash.log"
-          if ((Test-Path $crash) -and (Get-Item $crash).Length -gt 0) {
-            Get-Content $crash -Encoding UTF8
-            throw "arrêt anormal pendant le diagnostic"
+          if (Test-Path $crash) {
+            $trace = @(Get-Content $crash -Encoding UTF8 | Where-Object { $_.Trim() -and -not $_.StartsWith('# ') })
+            if ($trace.Count -gt 0) { $trace; throw "arrêt anormal pendant le diagnostic" }
           }
           Remove-AppxPackage $pkg.PackageFullName
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,106 @@
+name: Publication
+
+# Pousser une étiquette « v1.2.3 » construit les deux exécutables Windows sur
+# une machine de GitHub, à partir des sources de cette étiquette, et les
+# publie sur la page des versions avec leurs sommes de contrôle. Les notes
+# viennent de la section « ## 1.2.3 » de CHANGELOG.md.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publication-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    name: Exécutables Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # L'étiquette doit porter la version inscrite dans le programme, et le
+      # journal des versions doit en parler : sinon rien n'est publié.
+      - name: Version et notes
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          declared="$(node -p "require('./wails.json').info.productVersion")"
+          if [ "$version" != "$declared" ]; then
+            echo "::error::L'étiquette $GITHUB_REF_NAME ne correspond pas à la version $declared de wails.json."
+            exit 1
+          fi
+          if ! grep -q "^var Version = \"$version\"$" app/app.go; then
+            echo "::error::app/app.go ne porte pas la version $version."
+            exit 1
+          fi
+          awk -v title="## $version" '$0 == title {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes-version.md
+          if ! grep -q '[^[:space:]]' notes-version.md; then
+            echo "::error::CHANGELOG.md n'a pas de section « ## $version »."
+            exit 1
+          fi
+          cat .github/release-footer.md >> notes-version.md
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Tests
+        run: go test ./... -count=1
+      - name: Construction
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          wails build -platform windows/amd64,windows/arm64 -skipbindings -s
+          Get-ChildItem build/bin
+      # L'exécutable qui sera publié démarre et se reconnaît : son diagnostic
+      # porte le numéro de la version. (Celui d'ARM64 ne tourne pas ici.)
+      - name: Vérification
+        env:
+          LANTERNE_DIAG_SKIP: sweep,gateway,shares,notify
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'diagnostic.txt'
+          $p = Start-Process -FilePath (Resolve-Path build/bin/Lanterne-amd64.exe) -ArgumentList '--diag', $report -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "le diagnostic ne se termine pas" }
+          if (-not (Test-Path $report)) { throw "aucun rapport produit" }
+          Get-Content $report -Encoding UTF8
+          if ($p.ExitCode -notin 0, 1) { throw "code de sortie inattendu : $($p.ExitCode)" }
+          $crash = Join-Path $env:APPDATA 'Lanterne\crash.log'
+          if (Test-Path $crash) {
+            $trace = @(Get-Content $crash -Encoding UTF8 | Where-Object { $_.Trim() -and -not $_.StartsWith('# ') })
+            if ($trace.Count -gt 0) { $trace; throw "arrêt anormal pendant le diagnostic" }
+          }
+          if (-not (Select-String -Path $report -Pattern "Lanterne $env:VERSION " -SimpleMatch -Quiet)) {
+            throw "l'exécutable ne se présente pas comme la version $env:VERSION"
+          }
+      - name: Sommes de contrôle
+        shell: bash
+        working-directory: build/bin
+        run: |
+          sha256sum Lanterne-amd64.exe Lanterne-arm64.exe | sed 's/ \*/  /' > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="build/bin/Lanterne-amd64.exe build/bin/Lanterne-arm64.exe build/bin/SHA256SUMS.txt"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # Nouvelle exécution pour une version déjà publiée : les fichiers sont remplacés.
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Lanterne $VERSION" --notes-file notes-version.md
+          else
+            gh release create "$GITHUB_REF_NAME" $files --title "Lanterne $VERSION" --notes-file notes-version.md --verify-tag
+          fi

@@ -1,0 +1,110 @@
+# How Lanterne works
+
+[Français](fonctionnement.md) · **English**
+
+The details behind what the [README](../README.en.md) summarises.
+
+- [How a device is recognised from one scan to the next](#how-a-device-is-recognised-from-one-scan-to-the-next)
+- [When the MAC address is missing](#when-the-mac-address-is-missing)
+- [Monitoring](#monitoring)
+- [Your data](#your-data)
+- [What Lanterne sends on the network](#what-lanterne-sends-on-the-network)
+- [Shares and credentials](#shares-and-credentials)
+- [Optional tools: Npcap and Nmap](#optional-tools-npcap-and-nmap)
+- [Diagnostics and crash report](#diagnostics-and-crash-report)
+
+## How a device is recognised from one scan to the next
+
+A device is tracked by the MAC address of its network card, or by its IP address when the MAC is unknown.
+
+- **It gets a new IP address** (new DHCP lease): it is the same device, flagged "changed". Its name, notes and corrected type follow it.
+- **An IP address is taken over by another device**: the record starts from scratch, nothing is inherited from the previous device, and the newcomer is flagged "new".
+- **Several addresses answer with the same MAC** (devices behind a Wi-Fi repeater, a virtual machine bridged on a Wi-Fi card, aliases): each address has its own record and its own annotations.
+- **Random MAC address**: a phone that changes its MAC is a new device, for Lanterne as for the router.
+
+## When the MAC address is missing
+
+Any device on the same network as the computer has a MAC address, and Lanterne should be able to read it. Three methods take turns:
+
+1. the ARP request of the sweep, asked twice: on Wi-Fi, a sleeping device easily misses the first one;
+2. an ARP request sent to the device alone, when it made itself known some other way (mDNS or SSDP announcement, answer to a probe);
+3. the Windows neighbour table, read again after the port scan and at the end of the scan: to talk to the device, Windows had to learn its address.
+
+The "Detected by" line of the device panel tells which one worked: `arp` (the device answered Lanterne) or `neighbor` (only Windows knew).
+
+Two cases remain where the address is missing, and the panel says which:
+
+- **not on this computer's network**: the device is reached through a router or a VPN. A MAC address does not cross a router; this is a limit of the network, not of Lanterne. With SNMP enabled on the router, its ARP table sometimes provides it anyway;
+- **not obtained during this scan**: the device announced itself but answered no request, and Windows did not have to talk to it. Another scan usually finds it.
+
+When the MAC of a device that was tracked by its IP address appears, its record keeps its name, notes and corrected type.
+
+## Monitoring
+
+Monitoring runs a scan at regular intervals and sends a Windows notification when a device appears, disappears or changes.
+
+It remembers the network it was started on (its address range and its router's network card). It skips its passes, silently, when the computer is no longer on that network or is on another network that uses the same addresses; the reason is shown on the Monitoring screen. If every device stops answering at once, the computer's own connection is blamed, not each device. After replacing the router, stop monitoring and start it again.
+
+Monitoring passes have their own limit in the history and never push out the scans you started by hand.
+
+## Your data
+
+Everything is in the data folder (Settings → Data shows where, usually `%AppData%\Lanterne`): `settings.json` (settings), `devices.json` (known devices, names and notes), `connaissances.json` (learned rules), `scans/` (history).
+
+- Each file is replaced in one step, after being fully written next to it: a power cut never leaves a half-written file. The previous version is kept under the same name followed by `.bak`.
+- A file that cannot be read at startup is never overwritten: it is set aside (`.corrompu`), the previous version is used if there is one, and Lanterne says so at startup and in Settings → Data.
+- To start over: Settings → Data → **Reset all data**. After confirmation, Lanterne stops whatever is running (scan, monitoring, listening), erases the settings and saved passwords, the known devices, the history, the learned rules and the error logs, with their `.bak` and `.corrompu` copies, then reloads as on a first launch. Files you exported are not touched. Only `crash.log` (a header line as long as nothing crashes) and `webview/`, the cache of the Windows display component, which holds nothing from your scans, remain in the folder; to remove them too, close Lanterne and delete the folder.
+
+Exports (CSV, JSON, HTML report) never carry the SNMP community or the account name used to query the devices.
+
+## What Lanterne sends on the network
+
+Lanterne only **reads**. It writes to no share, changes no router setting and sends nothing outside the scanned network.
+
+- SNMP requests are reads (`GET`, `GETNEXT`, `GETBULK`).
+- Over UPnP, only read actions without arguments are called, plus reading port forwards by index. If a gateway returns a secret (password, Wi-Fi key), its value is not kept.
+- Port 9100 of printers is never queried with PJL: on a receipt printer, the request would come out on paper.
+- No telemetry, no automatic update, no call to the Internet.
+
+The full privacy policy is in [confidentialite.md](confidentialite.md) (French and English).
+
+## Shares and credentials
+
+To list shares, Lanterne introduces itself to hosts that expose SMB, in this order: your Windows session, the account entered in the settings if there is one, then the guest account and the anonymous session.
+
+- **Windows session** (on by default): like File Explorer, Windows authenticates with your account. Lanterne only does so with private addresses. On a network you do not control (hotel, trade show, a customer's network), turn this setting off: a malicious host could receive NTLM authentication proof in your name.
+- **Domain account**: in a domain, every computer has the password checked by the same controller, and an outdated password presented to thirty computers would lock the account. When the account in the settings names a domain (`DOMAIN\name`, `name@domain`) or this computer is a domain member, Lanterne therefore presents it to one host at a time until one accepts it, and stops presenting it for the rest of the scan after three refusals. The hosts concerned say so in their panel.
+- **Shares open to everyone**: when the list was obtained with your session or your account, Lanterne asks for it again without an identity (guest, then anonymous) to spot what can be read without a password. A server that maps unknown accounts to "guest" is shown as such.
+- **Open in Explorer**: File Explorer also presents your session to the host. The button therefore only opens a shared folder found on a device seen by a scan since Lanterne was started, at a private address — never a printer, nor an address from the demo or from a scan reopened from the history, where another device may be answering today.
+- **Account in the settings**: its password, like the SNMPv3 ones, is encrypted by Windows (DPAPI). Only your account, on this computer, can read it back. If Windows cannot encrypt (session opened without the user profile), the password is not saved at all, never in clear text; a password Windows cannot read back is kept as it is until you enter a new one.
+- SNMP v1 / v2c communities are stored in clear text in `settings.json`.
+
+## Optional tools: Npcap and Nmap
+
+Lanterne works fully without them.
+
+- **[Npcap](https://npcap.com/)** lets Lanterne listen to LLDP and CDP directly on the wire, to learn which switch and port the computer is plugged into. If Npcap was installed with the "restrict to administrators" option, Lanterne only uses it when started as administrator and says so in Settings → Tools; it never asks for elevation by itself. Close Lanterne before updating Npcap.
+- **[Nmap](https://nmap.org/)** provides operating-system fingerprinting in the deep profile. Its installer also offers Npcap.
+
+While one of these tools is missing, Settings → Optional tools offers a button to its official download page, and *Check again* detects it once installed, without restarting Lanterne.
+
+Lanterne does not install them itself, on purpose. Npcap is not free software: it is free of charge for up to 5 computers, but its licence forbids redistribution, reserves silent installation for its paid edition and asks that everyone download it themselves. As for the `winget` package of Nmap, it is stuck at version 7.80 from 2019, the last one whose installer agreed to run silently.
+
+## Diagnostics and crash report
+
+Settings → Diagnostics → *Run diagnostics* checks, on this computer, every mechanism scanning relies on (ARP, ping, TCP and UDP probes, announcement protocols, Npcap, encryption, Windows session, notifications) and produces a text report to save or copy.
+
+If the window does not open, the same diagnostics run without it; the report is written next to the executable and opened in Notepad:
+
+```bash
+Lanterne-amd64.exe --diag
+```
+
+The report contains no computer name, no account name and no public IP address; MAC addresses are reduced to their vendor prefix.
+
+If Lanterne closes by itself, the cause is written to a log (`crash.log`, in the data folder). At the next launch, a banner offers two things:
+
+- **Copy summary**: a few lines to paste into a message — the Lanterne and Go versions, the cause of the crash and the faulty call stack;
+- **Save full report**: a text file with the whole trace (often several thousand lines), the internal errors that were caught and the last diagnostics.
+
+The summary is also included in the diagnostics report.

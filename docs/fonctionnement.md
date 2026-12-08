@@ -1,0 +1,110 @@
+# Fonctionnement de Lanterne
+
+**Français** · [English](how-it-works.md)
+
+Ce que le [README](../README.md) résume, en détail.
+
+- [Comment un appareil est reconnu d'un scan à l'autre](#comment-un-appareil-est-reconnu-dun-scan-à-lautre)
+- [Quand l'adresse MAC manque](#quand-ladresse-mac-manque)
+- [Surveillance](#surveillance)
+- [Vos données](#vos-données)
+- [Ce que Lanterne envoie sur le réseau](#ce-que-lanterne-envoie-sur-le-réseau)
+- [Partages et identifiants](#partages-et-identifiants)
+- [Outils facultatifs : Npcap et Nmap](#outils-facultatifs--npcap-et-nmap)
+- [Diagnostic et rapport d'arrêt](#diagnostic-et-rapport-darrêt)
+
+## Comment un appareil est reconnu d'un scan à l'autre
+
+Un appareil est suivi par l'adresse MAC de sa carte réseau, à défaut par son adresse IP.
+
+- **Il change d'adresse IP** (nouveau bail DHCP) : c'est le même appareil, signalé « modifié ». Ses nom, notes et type corrigé le suivent.
+- **Une adresse IP est reprise par un autre appareil** : la fiche repart de zéro, rien n'est hérité du précédent, et l'arrivant est signalé « nouveau ».
+- **Plusieurs adresses répondent avec la même MAC** (appareils derrière un répéteur Wi-Fi, machine virtuelle en pont sur une carte Wi-Fi, alias) : chaque adresse a sa propre fiche et ses propres annotations.
+- **Adresse MAC aléatoire** : un téléphone qui change de MAC est, pour Lanterne comme pour le routeur, un nouvel appareil.
+
+## Quand l'adresse MAC manque
+
+Tout appareil branché sur le même réseau que le poste a une adresse MAC, et Lanterne doit pouvoir la lire. Trois moyens se relaient :
+
+1. la demande ARP du balayage, posée deux fois : en Wi-Fi, un appareil en veille manque facilement la première ;
+2. une demande ARP adressée à l'appareil seul, quand il s'est fait connaître autrement (annonce mDNS ou SSDP, réponse à une sonde) ;
+3. la table de voisinage de Windows, relue après le test des ports et à la fin du scan : pour parler à l'appareil, Windows a dû apprendre son adresse.
+
+La ligne « Détecté par » de la fiche dit lequel a servi : `arp` (l'appareil a répondu à Lanterne) ou `neighbor` (seul Windows le savait).
+
+Il reste deux cas où l'adresse manque, et la fiche dit lequel :
+
+- **hors du réseau de ce poste** : l'appareil est joint à travers un routeur ou un VPN. Une adresse MAC ne franchit pas un routeur ; c'est une limite du réseau, pas de Lanterne. Avec SNMP activé sur le routeur, sa table ARP la donne parfois quand même ;
+- **non obtenue pendant ce scan** : l'appareil s'est annoncé mais n'a répondu à aucune demande, et Windows n'a pas eu à lui parler. Un nouveau scan la trouve en général.
+
+Quand la MAC d'un appareil jusque-là suivi par son adresse IP apparaît, sa fiche garde son nom, ses notes et son type corrigé.
+
+## Surveillance
+
+La surveillance relance un scan à intervalle régulier et envoie une notification Windows quand un appareil apparaît, disparaît ou change.
+
+Elle note le réseau où vous la lancez (sa plage d'adresses et la carte de son routeur). Elle saute ses passages, sans rien signaler, quand le PC n'est plus sur ce réseau ou se trouve sur un autre réseau qui utilise les mêmes adresses ; la raison est affichée dans l'écran Surveillance. Si tous les appareils cessent de répondre d'un coup, c'est la connexion du PC qui est mise en cause, pas chaque appareil. Après un changement de routeur, arrêtez puis relancez la surveillance.
+
+Les passages de la surveillance ont leur propre limite dans l'historique et ne chassent pas les scans lancés à la main.
+
+## Vos données
+
+Tout est dans le dossier de données (Réglages → Données en affiche l'emplacement, `%AppData%\Lanterne` en général) : `settings.json` (réglages), `devices.json` (appareils connus, noms et notes), `connaissances.json` (règles apprises), `scans/` (historique).
+
+- Chaque fichier est remplacé d'un bloc, après avoir été écrit entièrement à côté : une coupure de courant ne laisse pas un fichier à moitié écrit. La version précédente est gardée sous le même nom suivi de `.bak`.
+- Un fichier illisible au lancement n'est jamais écrasé : il est mis de côté (`.corrompu`), la version précédente est reprise si elle existe, et Lanterne le dit au lancement et dans Réglages → Données.
+- Pour repartir de zéro : Réglages → Données → **Réinitialiser toutes les données**. Après confirmation, Lanterne arrête ce qui tourne (scan, surveillance, écoute), efface les réglages et les mots de passe enregistrés, les appareils connus, l'historique, les règles apprises, les journaux d'erreurs, avec leurs copies `.bak` et `.corrompu`, puis se recharge comme à un premier lancement. Les fichiers que vous avez exportés ne sont pas touchés. Il ne reste dans le dossier que `crash.log` (une ligne d'en-tête tant que rien ne tombe) et `webview/`, le cache du composant d'affichage de Windows, qui ne contient rien de vos scans ; pour les retirer aussi, fermez Lanterne et supprimez le dossier.
+
+Les exports (CSV, JSON, rapport HTML) n'emportent ni la communauté SNMP ni le nom du compte utilisés pour interroger les appareils.
+
+## Ce que Lanterne envoie sur le réseau
+
+Lanterne ne fait que **lire**. Il n'écrit sur aucun partage, ne modifie aucun réglage de routeur et n'envoie rien hors du réseau scanné.
+
+- Les requêtes SNMP sont des lectures (`GET`, `GETNEXT`, `GETBULK`).
+- En UPnP, seules les actions de lecture sans argument sont appelées, plus la lecture des redirections de ports par index. Si une passerelle renvoie un secret (mot de passe, clé Wi-Fi), sa valeur n'est pas conservée.
+- Le port 9100 des imprimantes n'est jamais interrogé en PJL : sur une imprimante à tickets, la requête sortirait sur papier.
+- Aucune télémétrie, aucune mise à jour automatique, aucun appel à Internet.
+
+La politique de confidentialité complète est dans [confidentialite.md](confidentialite.md).
+
+## Partages et identifiants
+
+Pour lister les partages, Lanterne se présente aux hôtes qui exposent SMB, dans cet ordre : votre session Windows, le compte saisi dans les réglages s'il y en a un, puis le compte invité et la session anonyme.
+
+- **Session Windows** (activée par défaut) : comme l'Explorateur, Windows s'identifie avec votre compte. Lanterne ne le fait qu'auprès d'adresses privées. Sur un réseau que vous ne maîtrisez pas (hôtel, salon, réseau d'un client), désactivez ce réglage : un hôte malveillant pourrait recevoir une preuve d'authentification NTLM à votre nom.
+- **Compte de domaine** : dans un domaine, tous les postes font valider le mot de passe par le même contrôleur, et un mot de passe périmé présenté à trente postes verrouillerait le compte. Quand le compte des réglages désigne un domaine (`DOMAINE\nom`, `nom@domaine`) ou que ce poste est membre d'un domaine, Lanterne le présente donc à un hôte à la fois tant qu'aucun ne l'a accepté, et cesse de le présenter pour le reste du scan après trois refus. Les hôtes concernés l'indiquent dans leur fiche.
+- **Partages ouverts à tous** : quand la liste a été obtenue avec votre session ou votre compte, Lanterne la redemande sans identité (invité, puis anonyme) pour repérer ce qui se lit sans mot de passe. Un serveur qui rabat en « invité » les comptes qu'il ne connaît pas est affiché comme tel.
+- **Ouvrir dans l'Explorateur** : l'Explorateur présente lui aussi votre session à l'hôte. Le bouton n'ouvre donc qu'un dossier partagé relevé sur un appareil vu par un scan depuis le lancement de Lanterne, à une adresse privée — jamais une imprimante, ni une adresse de la démonstration ou d'un scan rouvert depuis l'historique, où un autre appareil peut répondre aujourd'hui.
+- **Compte des réglages** : son mot de passe, comme ceux de SNMPv3, est chiffré par Windows (DPAPI). Seul votre compte, sur ce poste, peut le relire. Si Windows ne peut pas chiffrer (session ouverte sans le profil de l'utilisateur), le mot de passe n'est pas enregistré du tout, jamais en clair ; un mot de passe que Windows ne sait pas relire est conservé tel quel en attendant une nouvelle saisie.
+- Les communautés SNMP v1 / v2c sont enregistrées en clair dans `settings.json`.
+
+## Outils facultatifs : Npcap et Nmap
+
+Lanterne fonctionne entièrement sans eux.
+
+- **[Npcap](https://npcap.com/)** permet d'écouter LLDP et CDP directement sur le câble, pour connaître le switch et le port sur lesquels le poste est branché. Si Npcap a été installé avec l'option « réservé aux administrateurs », Lanterne ne s'en sert que lancé en administrateur et le dit dans Réglages → Outils ; il ne demande jamais d'élévation de lui-même. Fermez Lanterne avant de mettre Npcap à jour.
+- **[Nmap](https://nmap.org/)** fournit l'empreinte du système d'exploitation dans le profil approfondi. Son installeur propose aussi Npcap.
+
+Tant qu'un de ces outils manque, Réglages → Outils facultatifs propose un bouton vers sa page de téléchargement officielle, et *Vérifier à nouveau* le détecte une fois installé, sans relancer Lanterne.
+
+Lanterne ne les installe pas lui-même, et ce n'est pas un oubli. Npcap n'est pas un logiciel libre : il est gratuit jusqu'à 5 postes, mais sa licence interdit de le redistribuer, réserve l'installation sans dialogue à son édition payante et demande que chacun le télécharge soi-même. Quant au paquet `winget` de Nmap, il est resté à la version 7.80 de 2019, la dernière dont l'installeur acceptait de tourner sans dialogue.
+
+## Diagnostic et rapport d'arrêt
+
+Réglages → Diagnostic → *Lancer le diagnostic* vérifie sur le poste chaque mécanisme dont le scan dépend (ARP, ping, sondes TCP et UDP, protocoles d'annonce, Npcap, chiffrement, session Windows, notifications) et produit un rapport texte à enregistrer ou à copier.
+
+Si la fenêtre ne s'ouvre pas, le même diagnostic se lance sans elle ; le rapport est écrit à côté de l'exécutable puis ouvert dans le Bloc-notes :
+
+```bash
+Lanterne-amd64.exe --diag
+```
+
+Le rapport ne contient ni nom de poste, ni nom de compte, ni adresse IP publique ; les adresses MAC y sont réduites à leur préfixe constructeur.
+
+Si Lanterne se ferme tout seul, la cause est écrite dans un journal (`crash.log`, dans le dossier de données). Au lancement suivant, un bandeau propose deux choses :
+
+- **Copier le résumé** : quelques lignes à coller dans un message — la version de Lanterne et de Go, la cause de l'arrêt et la suite d'appels fautive ;
+- **Enregistrer le rapport complet** : un fichier texte avec la trace entière (elle fait couramment plusieurs milliers de lignes), les erreurs internes rattrapées et le dernier diagnostic.
+
+Le résumé figure aussi dans le rapport de diagnostic.
