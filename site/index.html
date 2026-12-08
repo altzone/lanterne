@@ -48,12 +48,12 @@
 <h1>Tout ce qui est branché sur votre réseau, et ce que c'est.</h1>
 <p class="lead">Lanterne trouve les ordinateurs, téléphones, imprimantes, caméras, box et objets connectés de votre réseau local. Pour chacun, il dit ce que c'est, qui l'a fabriqué et quels services il expose.</p>
 <div class="actions">
-<a class="btn btn-primary" data-store hidden>Obtenir dans le Microsoft Store</a>
-<a class="btn btn-primary" data-direct href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe"><span>Télécharger pour Windows<small>PC Intel ou AMD, le cas courant</small></span></a>
+<a class="btn btn-primary" href="https://apps.microsoft.com/detail/9pgkxgmn2q93"><span>Obtenir dans le Microsoft Store<small>sous le nom « Lan-terne »</small></span></a>
+<a class="btn" href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe"><span>Télécharger pour Windows<small>PC Intel ou AMD, le cas courant</small></span></a>
 <a class="btn" href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe"><span>Télécharger pour Windows ARM<small>PC Snapdragon</small></span></a>
 </div>
-<p class="note" data-store-note hidden>La version du Microsoft Store s'installe sans avertissement de Windows et se met à jour automatiquement.</p>
-<p class="note">Windows 10 ou 11. Un seul exécutable, rien à installer, aucun droit administrateur. <a href="#telecharger">Quel fichier choisir et ce que Windows demande au premier lancement</a>.</p>
+<p class="note">La version du Microsoft Store s'installe sans avertissement de Windows et se met à jour automatiquement. C'est la même application ; « Lan-terne » est son nom dans le Store.</p>
+<p class="note">Windows 10 ou 11, aucun droit administrateur. Le téléchargement direct est un seul exécutable, sans installation. <a href="#telecharger">Quel fichier choisir et ce que Windows demande au premier lancement</a>.</p>
 <figure class="wide">
 <a class="shot" href="img/fr/appareils-2040.webp" data-light="img/fr/appareils-clair-2040.webp">
 <picture>
@@ -260,6 +260,8 @@
 <section class="section" id="telecharger">
 <div class="wrap">
 <h2>Télécharger</h2>
+<p class="intro">Le plus simple est le <a href="https://apps.microsoft.com/detail/9pgkxgmn2q93">Microsoft Store</a>, où Lanterne porte le nom « Lan-terne » : pas d'avertissement de Windows à l'installation, et les mises à jour se font toutes seules. L'exécutable seul reste disponible ci-dessous.</p>
+<h3>Téléchargement direct</h3>
 <p class="intro">Il n'y a rien à installer : lancez le fichier. Il faut Windows 10 ou 11 avec le moteur WebView2, présent d'origine sur Windows 11 et sur tout Windows 10 à jour. Aucun droit administrateur n'est nécessaire.</p>
 <table class="files">
 <thead><tr><th scope="col">Votre PC</th><th scope="col">Fichier</th></tr></thead>
@@ -268,7 +270,7 @@
 <tr><td>Processeur ARM (Snapdragon)</td><td><a href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe">Lanterne-arm64.exe</a></td></tr>
 </tbody>
 </table>
-<h3>Au premier lancement, Windows pose deux questions</h3>
+<h3>Au premier lancement de l'exécutable, Windows pose deux questions</h3>
 <ol class="steps">
 <li><strong>« Windows a protégé votre ordinateur »</strong> : l'exécutable téléchargé ici n'est pas signé. Cliquez sur <em>Informations complémentaires</em>, puis sur <em>Exécuter quand même</em>.</li>
 <li><strong>Pare-feu</strong> : autorisez Lanterne sur les <strong>réseaux privés</strong>. Sinon, les réponses aux annonces (mDNS, SSDP, WS-Discovery…) n'arrivent pas.</li>

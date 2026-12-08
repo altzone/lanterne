@@ -1,6 +1,10 @@
 
 ---
 
+Lanterne est aussi dans le [Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93), sous le nom « Lan-terne » : installation sans avertissement de Windows, mises à jour automatiques.
+
+Lanterne is also in the [Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93), listed as "Lan-terne": no Windows warning at install, automatic updates.
+
 ### Quel fichier télécharger · Which file to download
 
 | | |

@@ -13,7 +13,7 @@ A single executable, no installer, in English and French.
 [![Tests](https://github.com/altzone/lanterne/actions/workflows/ci.yml/badge.svg)](https://github.com/altzone/lanterne/actions/workflows/ci.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-### [Download Lanterne for Windows](https://github.com/altzone/lanterne/releases/latest)
+### [Get it from the Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93) · [Direct download](https://github.com/altzone/lanterne/releases/latest)
 
 </div>
 
@@ -23,6 +23,10 @@ Lanterne finds everything connected to your network — computers, phones, print
 
 ## Download
 
+**From the Microsoft Store** (the easiest way): [Lan-terne in the Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93). It installs without a Windows warning and updates automatically. It is the same application; "Lan-terne" is its name in the Store.
+
+**As a direct download**, a standalone executable:
+
 | Your PC | File |
 |---|---|
 | Intel or AMD processor (the usual case) | [`Lanterne-amd64.exe`](https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe) |
@@ -30,7 +34,7 @@ Lanterne finds everything connected to your network — computers, phones, print
 
 There is nothing to install: just run the file. It needs Windows 10 or 11 with the WebView2 runtime, which ships with Windows 11 and with any up-to-date Windows 10. No administrator rights are required.
 
-On first launch, Windows asks two questions:
+On first launch of the executable, Windows asks two questions:
 
 - **"Windows protected your PC"**: the executable is not signed. Click *More info*, then *Run anyway*.
 - **Firewall**: allow Lanterne on **private networks**, otherwise replies to discovery queries (mDNS, SSDP, WS-Discovery…) never arrive.
@@ -102,7 +106,7 @@ If Lanterne closes by itself, the next launch offers to copy a summary of the ca
 | [How it works](docs/how-it-works.md) | Device tracking, missing MAC address, monitoring, data, shares and credentials, diagnostics |
 | [Knowledge base](docs/connaissances.md) | How Lanterne recognises a device type, and how to correct or extend its data (in French) |
 | [Privacy](docs/confidentialite.md) | Privacy policy (French and English) |
-| [Microsoft Store](docs/microsoft-store.md) | Preparing the signed Store package (in French) |
+| [Microsoft Store](docs/microsoft-store.md) | Building the Store package and submitting an update (in French) |
 | [Changelog](CHANGELOG.md) | What changes from one version to the next |
 
 ## Building from source

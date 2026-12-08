@@ -1,5 +1,7 @@
 # Publier Lanterne sur le Microsoft Store
 
+Lanterne est publié sur le Microsoft Store depuis décembre 2026, sous le nom « Lan-terne » : <https://apps.microsoft.com/detail/9pgkxgmn2q93>.
+
 Le Store est la voie retenue pour distribuer Lanterne sans avertissement de Windows :
 
 - le paquet est **signé par le Store** : pas d'écran SmartScreen « Windows a protégé votre ordinateur », pas de certificat à acheter ;

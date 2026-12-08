@@ -13,7 +13,7 @@ Un seul exécutable, sans installation, en français et en anglais.
 [![Tests](https://github.com/altzone/lanterne/actions/workflows/ci.yml/badge.svg)](https://github.com/altzone/lanterne/actions/workflows/ci.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-### [Télécharger Lanterne pour Windows](https://github.com/altzone/lanterne/releases/latest)
+### [Obtenir dans le Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93) · [Téléchargement direct](https://github.com/altzone/lanterne/releases/latest)
 
 </div>
 
@@ -23,6 +23,10 @@ Lanterne trouve tout ce qui est branché sur votre réseau — ordinateurs, tél
 
 ## Télécharger
 
+**Par le Microsoft Store** (le plus simple) : [Lan-terne dans le Microsoft Store](https://apps.microsoft.com/detail/9pgkxgmn2q93). L'installation se fait sans avertissement de Windows et les mises à jour sont automatiques. C'est la même application ; « Lan-terne » est son nom dans le Store.
+
+**Par téléchargement direct**, un exécutable seul :
+
 | Votre PC | Fichier |
 |---|---|
 | Processeur Intel ou AMD (le cas le plus courant) | [`Lanterne-amd64.exe`](https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe) |
@@ -30,7 +34,7 @@ Lanterne trouve tout ce qui est branché sur votre réseau — ordinateurs, tél
 
 Il n'y a rien à installer : lancez le fichier. Il faut Windows 10 ou 11 avec le moteur WebView2, présent d'origine sur Windows 11 et sur tout Windows 10 à jour. Aucun droit administrateur n'est nécessaire.
 
-Au premier lancement, Windows pose deux questions :
+Au premier lancement de l'exécutable, Windows pose deux questions :
 
 - **« Windows a protégé votre ordinateur »** : l'exécutable n'est pas signé. Cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
 - **Pare-feu** : autorisez Lanterne sur les **réseaux privés**, sinon les réponses aux annonces (mDNS, SSDP, WS-Discovery…) n'arrivent pas.
@@ -102,7 +106,7 @@ Si Lanterne se ferme tout seul, le lancement suivant propose de copier un résum
 | [Fonctionnement](docs/fonctionnement.md) | Suivi des appareils, adresse MAC manquante, surveillance, données, partages et identifiants, diagnostic |
 | [Base de connaissances](docs/connaissances.md) | Comment Lanterne reconnaît un type d'appareil, et comment corriger ou enrichir ses données |
 | [Confidentialité](docs/confidentialite.md) | Politique de confidentialité |
-| [Microsoft Store](docs/microsoft-store.md) | Préparation du paquet signé pour le Store |
+| [Microsoft Store](docs/microsoft-store.md) | Fabrication du paquet du Store et envoi d'une mise à jour |
 | [Journal des versions](CHANGELOG.md) | Ce qui change d'une version à l'autre |
 
 ## Compiler depuis les sources

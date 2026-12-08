@@ -48,12 +48,12 @@
 <h1>Everything connected to your network, and what it is.</h1>
 <p class="lead">Lanterne finds the computers, phones, printers, cameras, routers and smart devices on your local network. For each one, it tells you what it is, who made it and which services it exposes.</p>
 <div class="actions">
-<a class="btn btn-primary" data-store hidden>Get it from the Microsoft Store</a>
-<a class="btn btn-primary" data-direct href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe"><span>Download for Windows<small>Intel or AMD PC, the usual case</small></span></a>
+<a class="btn btn-primary" href="https://apps.microsoft.com/detail/9pgkxgmn2q93"><span>Get it from the Microsoft Store<small>listed as “Lan-terne”</small></span></a>
+<a class="btn" href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-amd64.exe"><span>Download for Windows<small>Intel or AMD PC, the usual case</small></span></a>
 <a class="btn" href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe"><span>Download for Windows on ARM<small>Snapdragon PC</small></span></a>
 </div>
-<p class="note" data-store-note hidden>The Microsoft Store version installs without a Windows warning and updates automatically.</p>
-<p class="note">Windows 10 or 11. A single executable, nothing to install, no administrator rights. <a href="#download">Which file to pick and what Windows asks on first launch</a>.</p>
+<p class="note">The Microsoft Store version installs without a Windows warning and updates automatically. It is the same application; “Lan-terne” is its name in the Store.</p>
+<p class="note">Windows 10 or 11, no administrator rights. The direct download is a single executable, with no installer. <a href="#download">Which file to pick and what Windows asks on first launch</a>.</p>
 <figure class="wide">
 <a class="shot" href="../img/en/appareils-2040.webp" data-light="../img/en/appareils-clair-2040.webp">
 <picture>
@@ -260,6 +260,8 @@
 <section class="section" id="download">
 <div class="wrap">
 <h2>Download</h2>
+<p class="intro">The easiest way is the <a href="https://apps.microsoft.com/detail/9pgkxgmn2q93">Microsoft Store</a>, where Lanterne is listed as “Lan-terne”: no Windows warning at install, and updates take care of themselves. The standalone executable remains available below.</p>
+<h3>Direct download</h3>
 <p class="intro">There is nothing to install: just run the file. It needs Windows 10 or 11 with the WebView2 runtime, which ships with Windows 11 and with any up-to-date Windows 10. No administrator rights are required.</p>
 <table class="files">
 <thead><tr><th scope="col">Your PC</th><th scope="col">File</th></tr></thead>
@@ -268,7 +270,7 @@
 <tr><td>ARM processor (Snapdragon)</td><td><a href="https://github.com/altzone/lanterne/releases/latest/download/Lanterne-arm64.exe">Lanterne-arm64.exe</a></td></tr>
 </tbody>
 </table>
-<h3>On first launch, Windows asks two questions</h3>
+<h3>On first launch of the executable, Windows asks two questions</h3>
 <ol class="steps">
 <li><strong>"Windows protected your PC"</strong>: the executable downloaded here is not signed. Click <em>More info</em>, then <em>Run anyway</em>.</li>
 <li><strong>Firewall</strong>: allow Lanterne on <strong>private networks</strong>. Otherwise, replies to discovery queries (mDNS, SSDP, WS-Discovery…) never arrive.</li>

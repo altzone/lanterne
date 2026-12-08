@@ -1,5 +1,7 @@
 # Fiche du Microsoft Store
 
+La fiche publiée : <https://apps.microsoft.com/detail/9pgkxgmn2q93>.
+
 Les textes et les images à déposer dans le Partner Center, *Descriptions dans le Store*, une fois pour le français et une fois pour l'anglais. Le Store n'accepte que du texte brut : les blocs ci-dessous se copient tels quels.
 
 Limites du Store : 10 000 caractères pour la description ; 20 fonctionnalités de 200 caractères ; 7 termes de recherche de 30 caractères, 21 mots différents au plus.

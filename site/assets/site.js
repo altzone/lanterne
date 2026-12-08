@@ -1,30 +1,8 @@
 // Confort uniquement : tout le contenu et tous les liens fonctionnent sans ce fichier.
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MICROSOFT STORE — le seul endroit à modifier quand la fiche sera publiée.
-// Collez son adresse entre les guillemets : le bouton « Microsoft Store »
-// apparaît alors sur les deux pages d'accueil, devant le téléchargement direct.
-// Laissez vide tant que la certification n'est pas terminée.
-// Pour le badge officiel : déposez-le dans site/assets/ (jamais chargé depuis
-// Microsoft) et remplacez le texte du lien [data-store] des deux index.html
-// par l'image.
-const STORE_URL = '';
-// ─────────────────────────────────────────────────────────────────────────────
-
 (function () {
   'use strict';
   var root = document.documentElement;
-
-  // Microsoft Store
-  if (STORE_URL) {
-    document.querySelectorAll('[data-store]').forEach(function (a) {
-      a.href = STORE_URL;
-      a.hidden = false;
-    });
-    document.querySelectorAll('[data-store-note]').forEach(function (e) { e.hidden = false; });
-    // Le téléchargement direct passe au second plan.
-    document.querySelectorAll('[data-direct]').forEach(function (a) { a.classList.remove('btn-primary'); });
-  }
 
   // Thème : le site suit le réglage du système. Le bouton force l'autre thème ;
   // revenir au thème du système efface ce choix, et le site suit de nouveau le
