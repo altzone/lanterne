@@ -59,14 +59,35 @@ Exports (CSV, JSON, HTML report) never carry the SNMP community or the account n
 
 ## What Lanterne sends on the network
 
-Lanterne only **reads**. It writes to no share, changes no router setting and sends nothing outside the scanned network.
+Lanterne only **reads**. It writes to no share, changes no router setting and sends nothing outside the scanned network. Only the tools target the address you type, wherever it is.
 
 - SNMP requests are reads (`GET`, `GETNEXT`, `GETBULK`).
 - Over UPnP, only read actions without arguments are called, plus reading port forwards by index. If a gateway returns a secret (password, Wi-Fi key), its value is not kept.
 - Port 9100 of printers is never queried with PJL: on a receipt printer, the request would come out on paper.
-- No telemetry, no automatic update, no call to the Internet.
+- The light UDP scan sends each service a read request in its own protocol, without authentication. For SNMP, that is a read with the `public` community and an SNMPv3 engine ID request.
+- No telemetry, no automatic update, no call to the Internet decided by Lanterne.
 
 The full privacy policy is in [confidentialite.md](confidentialite.md) (French and English).
+
+## The toolbox
+
+The *Tools* view gathers what an administrator does on an address, known from the scan or typed by hand.
+
+- **Ping.** Three methods. **ICMP** echo is the regular ping; many devices ignore it (Windows firewall, phones, smart devices). An **ARP** request cannot be ignored by any device on the same network, and returns its MAC address; it does not cross routers. A **TCP** connection crosses routers: a port that accepts or refuses proves the host is up, and the time measured is the handshake's. In *Auto* mode, Lanterne keeps the first method that answers, in that order, and retries all three after three losses in a row.
+- **TCP ports.** Up to 64 ports, each port gets its verdict: *open* (connection accepted), *closed* (connection refused: the host is up, nothing listens) or *filtered* (no answer: firewall, or absent host). Beyond that, only open ports are listed.
+- **UDP services.** A UDP port only answers a question it understands: an empty sweep only yields maybes. Lanterne sends twenty-five known services the smallest valid request of their protocol and keeps only the answers. A service that demands a key before answering (WireGuard, OpenVPN protected by `tls-auth`) stays invisible.
+- **DNS.** Questions go to the computer's DNS server, or to the one you enter.
+- **Wake and wait.** The Wake-on-LAN packet leaves, then the device is watched (ICMP, ARP, TCP) for three minutes at most.
+- **Address plan.** “Free” means nothing answered at that address during the displayed scan.
+- **Subnet calculator** and **MAC address**: local computations, with no exchange at all.
+
+## Redundant routers and routing
+
+When several routers share the gateway address, it carries a reserved MAC address that is enough to name the protocol and the group: `00:00:5E:00:01:xx` for **VRRP** and **CARP** (both use the same addresses), `00:00:0C:07:AC:xx` and `00:00:0C:9F:Fx:xx` for **HSRP** v1 and v2, `00:07:B4:00:xx:yy` for **GLBP**. The device list shows it as a badge.
+
+**HSRP** and **GLBP** announce themselves over UDP multicast: during a scan and in the *Discovery* view, Lanterne listens to them and records on each router its group, state (Active, Standby…), priority and virtual address. **RIP** is listened to likewise, and queried: the answer lists the advertised routes.
+
+VRRP, OSPF, EIGRP and IS-IS do not use UDP: without administrator rights, Windows does not let them be heard. VRRP and CARP are therefore recognised from the MAC address alone.
 
 ## Shares and credentials
 

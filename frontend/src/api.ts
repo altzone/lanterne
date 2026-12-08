@@ -1,6 +1,6 @@
 // Pont vers le moteur Go : liaison Wails dans l'application, HTTP + SSE dans
 // un navigateur (serveur de développement).
-import type { Capabilities, CrashReport, Device, DeviceMeta, DiagReport, FeedItem, Hop, Knowledge, MonitorSettings, MonitorState, Network, ProtocolInfo, ScanDiff, ScanRequest, ScanState, ScanSummary, Settings, TLSReport } from "./types";
+import type { AddressPlan, Capabilities, CrashReport, Device, DeviceMeta, DiagReport, DNSAnswer, FeedItem, Hop, Knowledge, MACLookup, MonitorSettings, MonitorState, Network, PingMode, PortCheck, ProtocolInfo, ScanDiff, ScanRequest, ScanState, ScanSummary, Settings, Subnet, TLSReport, ToolTarget, UDPScan, UDPService, WakeResult } from "./types";
 
 type Handler = (data: any) => void;
 
@@ -123,9 +123,19 @@ export const api = {
   openSSH: (ip: string, user: string) => call<void>("OpenSSH", ip, user),
   openShare: (ip: string, share = "") => call<void>("OpenShare", ip, share),
   wake: (mac: string) => call<void>("WakeOnLAN", mac),
-  startPing: (ip: string) => call<void>("StartPing", ip),
+  startPing: (ip: string, mode: PingMode = "auto", port = 0) => call<void>("StartPingMode", ip, mode, port),
   stopPing: (ip: string) => call<void>("StopPing", ip),
   traceroute: (ip: string) => call<Hop[]>("Traceroute", ip),
+  resolveTarget: (target: string) => call<ToolTarget>("ResolveTarget", target),
+  checkPorts: (ip: string, spec: string) => call<PortCheck>("CheckPorts", ip, spec),
+  scanUDP: (ip: string) => call<UDPScan>("ScanUDP", ip),
+  udpServices: () => call<UDPService[]>("UDPServices"),
+  lookupDNS: (query: string, server: string) => call<DNSAnswer>("LookupDNS", query, server),
+  subnetCalc: (input: string) => call<Subnet>("SubnetCalc", input),
+  lookupMAC: (mac: string) => call<MACLookup>("LookupMAC", mac),
+  wakeAndWait: (mac: string, ip: string) => call<WakeResult>("WakeAndWait", mac, ip),
+  addressPlan: (cidr: string) => call<AddressPlan>("GetAddressPlan", cidr),
+  stopTool: (id: string) => call<void>("StopTool", id),
   startMonitor: (cfg: MonitorSettings) => call<MonitorState>("StartMonitor", cfg),
   stopMonitor: () => call<MonitorState>("StopMonitor"),
   monitorState: () => call<MonitorState>("GetMonitorState"),

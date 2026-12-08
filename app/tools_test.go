@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,19 +15,47 @@ import (
 	"github.com/altzone/lanterne/internal/model"
 )
 
+// probeCalls compte les sondes lancées ; le mode automatique en lance
+// plusieurs à la fois.
+type probeCalls struct {
+	mu sync.Mutex
+	n  map[string]int
+}
+
+func (c *probeCalls) add(method string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n == nil {
+		c.n = map[string]int{}
+	}
+	c.n[method]++
+}
+
+func (c *probeCalls) get(method string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.n[method]
+}
+
+func (c *probeCalls) reset() {
+	c.mu.Lock()
+	c.n = nil
+	c.mu.Unlock()
+}
+
 // fakeProbes répond selon ce que chaque méthode est censée voir.
-func fakeProbes(icmp, arp, tcp bool, calls map[string]int) pingProbes {
+func fakeProbes(icmp, arp, tcp bool, calls *probeCalls) pingProbes {
 	return pingProbes{
 		icmp: func(context.Context, netip.Addr, time.Duration) (time.Duration, int, bool) {
-			calls["icmp"]++
+			calls.add("icmp")
 			return 2 * time.Millisecond, 64, icmp
 		},
 		arp: func(context.Context, netip.Addr, *hostdisc.Link, time.Duration) (string, time.Duration, bool, error) {
-			calls["arp"]++
+			calls.add("arp")
 			return "AA:BB:CC:00:11:22", time.Millisecond, arp, nil
 		},
 		tcp: func(_ context.Context, _ netip.Addr, ports []int, _ time.Duration) (hostdisc.TCPResult, bool) {
-			calls["tcp"]++
+			calls.add("tcp")
 			return hostdisc.TCPResult{Port: ports[0], RTT: 3 * time.Millisecond}, tcp
 		},
 	}
@@ -35,41 +65,45 @@ func TestPingerAuto(t *testing.T) {
 	link := &hostdisc.Link{}
 	addr := netip.MustParseAddr("192.168.1.20")
 	ctx := context.Background()
+	// settle laisse finir les sondes lancées en parallèle par l'élection.
+	settle := func() { time.Sleep(30 * time.Millisecond) }
 
 	// L'écho ICMP répond : c'est lui qui est retenu, les autres ne servent plus.
-	calls := map[string]int{}
+	calls := &probeCalls{}
 	p := &pinger{probes: fakeProbes(true, true, true, calls), addr: addr, mode: PingAuto, ports: []int{443}, link: link}
 	if r := p.once(ctx); !r.OK || r.Method != PingICMP || r.TTL != 64 || r.RTTMs != 2 {
 		t.Fatalf("ICMP : %+v", r)
 	}
-	calls["arp"], calls["tcp"] = 0, 0
+	settle()
+	calls.reset()
 	for i := 0; i < 5; i++ {
 		p.once(ctx)
 	}
-	if calls["arp"] != 0 || calls["tcp"] != 0 {
-		t.Errorf("une fois l'ICMP retenu, ARP et TCP ne sont plus sollicités : %v", calls)
+	if calls.get("arp") != 0 || calls.get("tcp") != 0 || calls.get("icmp") != 5 {
+		t.Errorf("une fois l'ICMP retenu, ARP et TCP ne sont plus sollicités : %v", calls.n)
 	}
 
 	// L'écho est ignoré (pare-feu) : l'ARP prend le relais et donne la MAC.
-	calls = map[string]int{}
+	calls = &probeCalls{}
 	p = &pinger{probes: fakeProbes(false, true, true, calls), addr: addr, mode: PingAuto, ports: []int{443}, link: link}
 	if r := p.once(ctx); !r.OK || r.Method != PingARP || r.MAC != "AA:BB:CC:00:11:22" {
 		t.Fatalf("bascule ARP : %+v", r)
 	}
-	calls["icmp"] = 0
-	if r := p.once(ctx); !r.OK || r.Method != PingARP || calls["icmp"] != 0 {
-		t.Errorf("l'ARP retenu doit rester : %+v %v", r, calls)
+	settle()
+	calls.reset()
+	if r := p.once(ctx); !r.OK || r.Method != PingARP || calls.get("icmp") != 0 {
+		t.Errorf("l'ARP retenu doit rester : %+v %v", r, calls.n)
 	}
 
 	// Hors du réseau local : pas d'ARP, le TCP répond (même par un refus).
-	calls = map[string]int{}
+	calls = &probeCalls{}
 	p = &pinger{probes: fakeProbes(false, true, true, calls), addr: addr, mode: PingAuto, ports: []int{443}}
-	if r := p.once(ctx); !r.OK || r.Method != PingTCP || r.Port != 443 || r.Open || calls["arp"] != 0 {
-		t.Fatalf("bascule TCP : %+v %v", r, calls)
+	if r := p.once(ctx); !r.OK || r.Method != PingTCP || r.Port != 443 || r.Open || calls.get("arp") != 0 {
+		t.Fatalf("bascule TCP : %+v %v", r, calls.n)
 	}
 
 	// Rien ne répond : perte, sans méthode.
-	p = &pinger{probes: fakeProbes(false, false, false, map[string]int{}), addr: addr, mode: PingAuto, ports: []int{443}, link: link}
+	p = &pinger{probes: fakeProbes(false, false, false, &probeCalls{}), addr: addr, mode: PingAuto, ports: []int{443}, link: link}
 	if r := p.once(ctx); r.OK || r.Method != "" {
 		t.Errorf("silence : %+v", r)
 	}
@@ -79,18 +113,18 @@ func TestPingerAuto(t *testing.T) {
 // appareil qui cesse de répondre en ICMP mais répond encore en ARP est
 // retrouvé.
 func TestPingerRecheck(t *testing.T) {
-	icmp := true
-	calls := map[string]int{}
-	probes := fakeProbes(false, true, false, calls)
+	var icmp atomic.Bool
+	icmp.Store(true)
+	probes := fakeProbes(false, true, false, &probeCalls{})
 	probes.icmp = func(context.Context, netip.Addr, time.Duration) (time.Duration, int, bool) {
-		return time.Millisecond, 64, icmp
+		return time.Millisecond, 64, icmp.Load()
 	}
 	p := &pinger{probes: probes, addr: netip.MustParseAddr("192.168.1.20"), mode: PingAuto, ports: []int{80}, link: &hostdisc.Link{}}
 	ctx := context.Background()
 	if r := p.once(ctx); r.Method != PingICMP {
 		t.Fatalf("départ : %+v", r)
 	}
-	icmp = false
+	icmp.Store(false)
 	for i := 0; i < pingRecheck; i++ {
 		if r := p.once(ctx); r.OK {
 			t.Fatalf("perte %d attendue : %+v", i+1, r)
@@ -102,11 +136,11 @@ func TestPingerRecheck(t *testing.T) {
 }
 
 func TestPingerExplicitModes(t *testing.T) {
-	calls := map[string]int{}
+	calls := &probeCalls{}
 	addr := netip.MustParseAddr("192.168.1.20")
 	p := &pinger{probes: fakeProbes(true, true, true, calls), addr: addr, mode: PingTCP, ports: []int{22}}
-	if r := p.once(context.Background()); !r.OK || r.Method != PingTCP || r.Port != 22 || calls["icmp"] != 0 {
-		t.Errorf("mode TCP : %+v %v", r, calls)
+	if r := p.once(context.Background()); !r.OK || r.Method != PingTCP || r.Port != 22 || calls.get("icmp") != 0 {
+		t.Errorf("mode TCP : %+v %v", r, calls.n)
 	}
 	p = &pinger{probes: fakeProbes(true, false, true, calls), addr: addr, mode: PingARP, link: &hostdisc.Link{}}
 	if r := p.once(context.Background()); r.OK {

@@ -1,7 +1,8 @@
 // Actions rapides sur un appareil (menu contextuel et panneau de détail).
-import { Activity, Copy, FolderOpen, Globe, Power, RefreshCw, Route, ScanSearch, ScreenShare, Terminal } from "lucide-react";
+import { Activity, Copy, FolderOpen, Globe, Plug, Power, Radio, RefreshCw, Route, ScanSearch, ScreenShare, Terminal } from "lucide-react";
 import { api } from "../api";
 import { setState } from "../store";
+import type { ToolId } from "../store";
 import { t } from "../i18n";
 import type { Device } from "../types";
 import type { MenuItem } from "../components/ui";
@@ -36,6 +37,11 @@ export function openSSH(d: Device) {
   setState({ dialog: { kind: "ssh", ip: d.ip, name: displayName(d) } });
 }
 
+/** Ouvre la boîte à outils sur un appareil. */
+export function openTool(d: Device, tool: ToolId) {
+  setState({ view: "tools", tool, toolTarget: d.ip });
+}
+
 export function rescan(d: Device, deep: boolean) {
   void run(api.rescan(d.key, deep), t("action.rescanning"));
 }
@@ -63,6 +69,8 @@ export function deviceMenu(d: Device): MenuItem[] {
   if (items.length) items.push({ separator: true });
   items.push({ label: t("action.ping"), icon: <Activity size={15} />, onSelect: () => openPing(d) });
   items.push({ label: t("action.trace"), icon: <Route size={15} />, onSelect: () => openTrace(d) });
+  items.push({ label: t("action.ports"), icon: <Plug size={15} />, onSelect: () => openTool(d, "ports") });
+  items.push({ label: t("action.udp"), icon: <Radio size={15} />, onSelect: () => openTool(d, "udp") });
   if (d.mac) items.push({ label: t("action.wol"), icon: <Power size={15} />, onSelect: () => wake(d) });
   items.push({ separator: true });
   items.push({ label: t("action.copy.ip"), icon: <Copy size={15} />, onSelect: () => copyText(d.ip) });

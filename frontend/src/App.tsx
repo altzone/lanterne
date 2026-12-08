@@ -16,6 +16,7 @@ import { CertsView } from "./views/CertsView";
 import { SharesView } from "./views/SharesView";
 import { HistoryView } from "./views/HistoryView";
 import { MonitorView } from "./views/MonitorView";
+import { ToolsView } from "./views/ToolsView";
 import { SettingsView } from "./views/SettingsView";
 import { Logo } from "./components/Icons";
 import { dataProblemText, scanTarget } from "./lib/util";
@@ -156,6 +157,7 @@ export function App() {
           {view === "certs" && <CertsView />}
           {view === "shares" && <SharesView />}
           {view === "history" && <HistoryView />}
+          {view === "tools" && <ToolsView />}
           {view === "monitor" && <MonitorView />}
           {view === "settings" && <SettingsView />}
         </div>

@@ -14,6 +14,8 @@ Pour trouver et décrire les appareils, Lanterne interroge les adresses du rése
 
 Pour connaître le nom des appareils, Lanterne demande à Windows de résoudre leurs adresses (DNS inverse). Ces questions vont au serveur DNS configuré sur votre ordinateur, qui est en général votre routeur.
 
+Les outils (ping, traceroute, test de ports, services UDP, DNS) visent l'adresse ou le nom que vous saisissez. Si vous leur donnez une adresse extérieure à votre réseau, les paquets partent vers elle, et vers elle seule ; l'outil DNS pose sa question au serveur DNS de votre ordinateur ou à celui que vous indiquez. Lanterne ne contacte jamais de lui-même une adresse que vous n'avez pas demandée.
+
 ### Ce que Lanterne enregistre
 
 Le résultat des scans, la liste des appareils connus, vos réglages et les noms ou notes que vous donnez aux appareils sont enregistrés dans le dossier de données de Lanterne, sur votre ordinateur, et nulle part ailleurs. Les mots de passe que vous saisissez (compte pour les partages, SNMPv3) y sont chiffrés par Windows (DPAPI) ; les communautés SNMP v1/v2c y sont en clair.
@@ -39,6 +41,8 @@ Lanterne runs entirely on your computer. It builds an inventory of the devices o
 To find and describe devices, Lanterne queries the addresses of the network you ask it to scan (by default, your local network): ARP, ping, port checks, announcement protocols (mDNS, SSDP, NetBIOS, WS-Discovery…), SNMP, share listing, questions to your router. These exchanges stay between your computer and those devices.
 
 To learn device names, Lanterne asks Windows to resolve their addresses (reverse DNS). These queries go to the DNS server configured on your computer, which is usually your router.
+
+The tools (ping, traceroute, port test, UDP services, DNS) target the address or name you type. If you give them an address outside your network, packets go to it, and to it alone; the DNS tool asks the DNS server of your computer or the one you enter. Lanterne never contacts on its own an address you did not ask for.
 
 ### What Lanterne stores
 

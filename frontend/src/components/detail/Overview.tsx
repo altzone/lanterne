@@ -175,7 +175,11 @@ export function Overview({ d }: { d: Device }) {
                 <span className="mono">{d.mac}</span>
                 {mi?.kind === "universal" && <span className="dim small">{mi.vendor ? `${t("mac.universal")} : ${mi.vendor}` : t("mac.novendor")}</span>}
                 {mi?.kind === "virtual" && <span className="dim small">{t("mac.virtual.full", { v: mi.virtual ?? "" })}</span>}
-                {mi?.kind === "special" && <span className="dim small">{mi.note || t("mac.special")}</span>}
+                {mi?.kind === "special" && (
+                  <span className="dim small">
+                    {mi.redundancy ? t("mac.router.full", { p: mi.redundancy === "VRRP" ? t("tools.mac.vrrp") : mi.redundancy, g: mi.group ?? 0 }) : mi.note || t("mac.special")}
+                  </span>
+                )}
               </span>
             ) : (
               <span className="stack">

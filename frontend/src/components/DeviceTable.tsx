@@ -54,7 +54,12 @@ function MacCell({ d }: { d: Device }) {
           {t("mac.virtual")}
         </Badge>
       )}
-      {kind === "special" && <Badge>{t("mac.special")}</Badge>}
+      {kind === "special" && d.macInfo?.redundancy && (
+        <Badge tone="violet" title={t("mac.router.full", { p: d.macInfo.redundancy === "VRRP" ? t("tools.mac.vrrp") : d.macInfo.redundancy, g: d.macInfo.group ?? 0 })}>
+          {d.macInfo.redundancy} {d.macInfo.group ?? 0}
+        </Badge>
+      )}
+      {kind === "special" && !d.macInfo?.redundancy && <Badge>{t("mac.special")}</Badge>}
     </span>
   );
 }

@@ -54,10 +54,12 @@ Get-FileHash .\Lanterne-amd64.exe
 - **Audits SSL / TLS**: certificate, chain of trust, name match, SSL 2.0 to TLS 1.3, weak suites, STARTTLS. A grade from A to F and the list of certificates to renew.
 - **Reads SNMP** (v1, v2c, v3): system, interfaces, printer supplies, UPS, and the **topology** — LLDP and CDP neighbours, the switch port of each device.
 - **Listens to announcements**: mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.
+- **Spots redundant routers**: VRRP, CARP, HSRP and GLBP recognised from the gateway's MAC address; HSRP, GLBP and RIP announcements heard on the link.
 - **Queries the router** (UPnP IGD, NAT-PMP): public IP address, connection status, **active port forwards**. Flags a router that lets any device open a port to the Internet.
 - **Spots shares** on Windows, Samba and Mac, and those that can be read **without a password**.
 - **Follows the network over time**: history, comparison of two scans, periodic monitoring with Windows notifications.
-- **Acts and exports**: web interface, Remote Desktop, SSH, continuous ping, traceroute, Wake-on-LAN; CSV, JSON and printable HTML report.
+- **A toolbox** for a scanned device or any address: **ICMP, ARP or TCP** ping (automatic fallback when the device ignores ping), traceroute, TCP port test, **light UDP scan** (25 services queried in their own protocol), DNS, wake and wait, address plan, subnet calculator, MAC address identification.
+- **Acts and exports**: web interface, Remote Desktop, SSH, Wake-on-LAN; CSV, JSON and printable HTML report.
 
 ## Screenshots
 
@@ -65,7 +67,7 @@ Get-FileHash .\Lanterne-amd64.exe
 |---|---|
 | ![Private MAC address](docs/img/en/mac-privee.png) Private MAC addresses of phones | ![Gateway](docs/img/en/passerelle.png) What the router exposes: public IP, port forwards |
 | ![SSL / TLS](docs/img/en/tls.png) SSL / TLS and certificate audit | ![Shares](docs/img/en/partages.png) Windows and Mac shares, light theme |
-| ![Topology](docs/img/en/topologie.png) Topology read over SNMP, LLDP and CDP | |
+| ![Topology](docs/img/en/topologie.png) Topology read over SNMP, LLDP and CDP | ![Tools](docs/img/en/outils.png) Toolbox: here the address plan |
 
 The screenshots show the built-in demo network: you can browse it without scanning anything, from the empty device list or from Settings → *Show the demo network*.
 

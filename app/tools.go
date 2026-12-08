@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/altzone/lanterne/internal/crashlog"
@@ -416,18 +417,17 @@ func (a *App) StopPing(ip string) {
 // part vers des adresses qui, sur le vrai réseau, sont celles d'autres
 // appareils.
 func (a *App) demoPing() pingProbes {
-	var n int
+	var n atomic.Int64 // les trois sondes peuvent être lancées ensemble
 	rtt := func(ip netip.Addr) (time.Duration, model.Device, bool) {
 		d, ok := a.device(ip.String())
 		if !ok || !d.Online {
 			return 0, d, false
 		}
-		n++
 		base := d.RTTMs
 		if base <= 0 {
 			base = 1.2
 		}
-		wobble := 0.8 + 0.5*math.Abs(math.Sin(float64(n)*1.7))
+		wobble := 0.8 + 0.5*math.Abs(math.Sin(float64(n.Add(1))*1.7))
 		return time.Duration(base * wobble * float64(time.Millisecond)), d, true
 	}
 	wait := func(ctx context.Context, d time.Duration) {

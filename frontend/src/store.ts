@@ -4,7 +4,9 @@ import type {
   Capabilities, Device, FeedItem, MonitorState, Network, ProtocolInfo, ScanState, ScanSummary, Settings,
 } from "./types";
 
-export type View = "devices" | "topology" | "feed" | "certs" | "shares" | "history" | "monitor" | "settings";
+export type View = "devices" | "topology" | "feed" | "certs" | "shares" | "history" | "tools" | "monitor" | "settings";
+
+export type ToolId = "ping" | "trace" | "ports" | "udp" | "dns" | "subnet" | "mac" | "wake" | "plan";
 
 export interface Toast {
   id: number;
@@ -40,6 +42,9 @@ export interface State {
   history: ScanSummary[];
   listening: boolean;
   view: View;
+  /** Boîte à outils : outil affiché et cible saisie. */
+  tool: ToolId;
+  toolTarget: string;
   selectedKey: string | null;
   detailTab: DetailTab;
   form: ScanForm;
@@ -66,6 +71,8 @@ let state: State = {
   history: [],
   listening: false,
   view: "devices",
+  tool: "ping",
+  toolTarget: "",
   selectedKey: null,
   detailTab: "overview",
   form: { targets: "", iface: "", profile: "standard" },

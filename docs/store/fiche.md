@@ -73,7 +73,22 @@ Montre les ports que votre box ouvre vers Internet
 Prévient quand un appareil apparaît ou disparaît
 Garde l'historique et compare deux scans
 Exporte en CSV, JSON ou rapport imprimable
+Boîte à outils : ping ICMP, ARP ou TCP, ports, services UDP, DNS, plan d'adressage
 Aucune télémétrie, aucun compte : tout reste sur votre PC
+```
+
+### Nouveautés de cette version (1.1.0)
+
+À coller dans le champ « Nouveautés de cette version » de la mise à jour.
+
+```text
+Nouvelle boîte à outils, pour un appareil du scan ou n'importe quelle adresse :
+- Ping ICMP, ARP ou TCP : quand un appareil ignore le ping classique, Lanterne bascule tout seul sur ARP puis TCP.
+- Services UDP : 25 services (DNS, NTP, SNMP, VPN, SIP…) interrogés en deux secondes.
+- Ports TCP : ouvert, fermé ou filtré.
+- DNS, réveil par le réseau avec attente de la réponse, plan d'adressage, calcul de sous-réseau, identification d'une adresse MAC.
+Routeurs redondants : VRRP, CARP, HSRP et GLBP sont reconnus.
+Correction : le graphique du ping continu ne déborde plus de la fenêtre.
 ```
 
 ### Termes de recherche
@@ -142,7 +157,22 @@ Shows the ports your router opens to the Internet
 Warns you when a device appears or disappears
 Keeps a history and compares two scans
 Exports to CSV, JSON or a printable report
+Toolbox: ICMP, ARP or TCP ping, ports, UDP services, DNS, address plan
 No telemetry, no account: everything stays on your PC
+```
+
+### What's new in this version (1.1.0)
+
+To paste into the “What's new in this version” field of the update.
+
+```text
+New toolbox, for a scanned device or any address:
+- ICMP, ARP or TCP ping: when a device ignores regular ping, Lanterne falls back to ARP, then TCP, on its own.
+- UDP services: 25 services (DNS, NTP, SNMP, VPN, SIP…) queried in two seconds.
+- TCP ports: open, closed or filtered.
+- DNS, Wake-on-LAN with waiting for the answer, address plan, subnet calculator, MAC address identification.
+Redundant routers: VRRP, CARP, HSRP and GLBP are recognised.
+Fix: the continuous ping chart no longer overflows the window.
 ```
 
 ### Search terms

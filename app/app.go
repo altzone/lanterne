@@ -37,7 +37,7 @@ import (
 )
 
 // Version de l'application (remplacée à la compilation par -ldflags).
-var Version = "1.0.1"
+var Version = "1.1.0"
 
 // Banner décrit le programme qui tourne : version, système, processeur et
 // version de Go. Il figure en tête des rapports, où chacun de ces éléments

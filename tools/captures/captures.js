@@ -29,8 +29,8 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
     process.exit(2);
   }
   const L = lang === 'en'
-    ? { locale: 'en-US', topo: 'Topology', shares: 'Shares' }
-    : { locale: 'fr-FR', topo: 'Topologie', shares: 'Partages' };
+    ? { locale: 'en-US', topo: 'Topology', shares: 'Shares', tools: 'Tools', plan: 'Address plan' }
+    : { locale: 'fr-FR', topo: 'Topologie', shares: 'Partages', tools: 'Outils', plan: "Plan d'adressage" };
   const browser = await chromium.launch();
   const errors = [];
 
@@ -74,6 +74,10 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
   await shot(page, 'tls');
   await nav(page, L.topo).click();
   await shot(page, 'topologie');
+  await nav(page, L.tools).click();
+  await page.locator('.tool-item', { hasText: L.plan }).click();
+  await page.waitForTimeout(600);
+  await shot(page, 'outils');
 
   page = await open('light');
   await nav(page, L.shares).click();

@@ -6,6 +6,9 @@ export interface MACInfo {
   virtual?: string;
   locallyAdministered?: boolean;
   note?: string;
+  /** Protocole de redondance dont c'est l'adresse de routeur virtuel. */
+  redundancy?: string;
+  group?: number;
 }
 
 export interface NameRecord {
@@ -632,12 +635,131 @@ export interface Hop {
   final?: boolean;
 }
 
+export type PingMode = "auto" | "icmp" | "arp" | "tcp";
+
 export interface PingReply {
   ip: string;
   seq: number;
   ok: boolean;
   rttMs?: number;
   ttl?: number;
+  /** Ce qui a répondu : "icmp", "arp" ou "tcp". */
+  method?: "icmp" | "arp" | "tcp";
+  port?: number;
+  open?: boolean;
+  mac?: string;
+}
+
+// Boîte à outils.
+export interface ToolTarget {
+  ip: string;
+  name?: string;
+  onLink: boolean;
+  known: boolean;
+  mac?: string;
+  ports?: number[];
+}
+
+export interface PortState {
+  port: number;
+  state: "open" | "closed" | "filtered";
+  service?: string;
+  rttMs?: number;
+}
+
+export interface PortCheck {
+  ip: string;
+  total: number;
+  detailed: boolean;
+  ports: PortState[];
+  open: number;
+  closed: number;
+  filtered: number;
+  stopped?: boolean;
+  seconds: number;
+}
+
+export interface UDPResult {
+  port: number;
+  id: string;
+  name: string;
+  note?: string;
+  value?: string;
+}
+
+export interface UDPService {
+  port: number;
+  id: string;
+  name: string;
+}
+
+export interface UDPScan {
+  ip: string;
+  asked: number;
+  services: UDPResult[];
+  seconds: number;
+}
+
+export interface DNSRecord {
+  type: string;
+  value: string;
+}
+
+export interface DNSAnswer {
+  query: string;
+  server?: string;
+  reverse: boolean;
+  records: DNSRecord[];
+  ms: number;
+}
+
+export interface Subnet {
+  address: string;
+  cidr: string;
+  network: string;
+  broadcast?: string;
+  mask: string;
+  wildcard: string;
+  bits: number;
+  first: string;
+  last: string;
+  hosts: number;
+  total: number;
+  scope: string;
+  halves?: string[];
+  parent?: string;
+}
+
+export interface MACLookup {
+  mac: string;
+  partial?: boolean;
+  vendor?: string;
+  info: MACInfo;
+  devices?: { ip: string; name?: string; mac: string }[];
+}
+
+export interface WakeResult {
+  ip: string;
+  up: boolean;
+  seconds: number;
+  method?: string;
+  stopped?: boolean;
+}
+
+export interface PlanAddr {
+  ip: string;
+  name?: string;
+  online: boolean;
+  role?: "gateway" | "self";
+}
+
+export interface AddressPlan {
+  cidr: string;
+  first: string;
+  hosts: number;
+  used: PlanAddr[];
+  free: number;
+  ranges: { from: string; to: string; count: number }[];
 }
 
 // Diagnostic du poste (réglages).

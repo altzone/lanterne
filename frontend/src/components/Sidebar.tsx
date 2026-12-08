@@ -1,5 +1,5 @@
 // Navigation principale.
-import { Activity, FolderTree, History, MonitorSmartphone, Radar, Settings, ShieldCheck, Waypoints } from "lucide-react";
+import { Activity, FolderTree, History, MonitorSmartphone, Radar, Settings, ShieldCheck, Waypoints, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { setState, useStore } from "../store";
 import type { View } from "../store";
@@ -59,6 +59,7 @@ export function Sidebar() {
         <Item view="certs" icon={<ShieldCheck size={17} />} label={t("nav.certs")} badge={alerts} tone="danger" />
         <Item view="shares" icon={<FolderTree size={17} />} label={t("nav.shares")} badge={openCount} tone="warn" />
         <Item view="history" icon={<History size={17} />} label={t("nav.history")} />
+        <Item view="tools" icon={<Wrench size={17} />} label={t("nav.tools")} />
         <Item view="monitor" icon={<Activity size={17} />} label={t("nav.monitor")} dot={monitor} />
       </div>
       <div className="nav nav-bottom">

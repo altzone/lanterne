@@ -54,10 +54,12 @@ Get-FileHash .\Lanterne-amd64.exe
 - **Auditer SSL / TLS** : certificat, chaîne de confiance, concordance du nom, versions SSL 2.0 à TLS 1.3, suites faibles, STARTTLS. Une note de A à F et la liste des certificats à renouveler.
 - **Lire le SNMP** (v1, v2c, v3) : système, interfaces, consommables d'imprimante, onduleurs, et la **topologie** — voisins LLDP et CDP, port de switch de chaque appareil.
 - **Écouter les annonces** : mDNS/Bonjour, SSDP/UPnP, WS-Discovery, NetBIOS, LLMNR, MikroTik, Ubiquiti, Hikvision, Dahua, TP-Link Kasa, DHCP.
+- **Repérer les routeurs redondants** : VRRP, CARP, HSRP et GLBP reconnus à l'adresse MAC de la passerelle ; annonces HSRP, GLBP et RIP écoutées sur le lien.
 - **Interroger la box** (UPnP IGD, NAT-PMP) : adresse IP publique, état de la connexion, **redirections de ports actives**. Signale un routeur qui laisse n'importe quel appareil ouvrir un port vers Internet.
 - **Repérer les partages** Windows, Samba et Mac, et ceux qui se lisent **sans mot de passe**.
 - **Suivre le réseau dans le temps** : historique, comparaison de deux scans, surveillance périodique avec notification Windows.
-- **Agir et exporter** : interface web, Bureau à distance, SSH, ping continu, traceroute, Wake-on-LAN ; export CSV, JSON et rapport HTML imprimable.
+- **Une boîte à outils** pour un appareil du scan ou n'importe quelle adresse : ping **ICMP, ARP ou TCP** (bascule automatique quand l'appareil ignore le ping), traceroute, test de ports TCP, **scan UDP léger** (25 services interrogés dans leur protocole), DNS, réveil suivi, plan d'adressage, calcul de sous-réseau, identification d'une adresse MAC.
+- **Agir et exporter** : interface web, Bureau à distance, SSH, Wake-on-LAN ; export CSV, JSON et rapport HTML imprimable.
 
 ## Aperçu
 
@@ -65,7 +67,7 @@ Get-FileHash .\Lanterne-amd64.exe
 |---|---|
 | ![Adresse MAC privée](docs/img/fr/mac-privee.png) Adresses MAC privées des téléphones | ![Passerelle](docs/img/fr/passerelle.png) Ce que le routeur expose : IP publique, redirections de ports |
 | ![SSL / TLS](docs/img/fr/tls.png) Audit SSL / TLS et certificats | ![Partages](docs/img/fr/partages.png) Partages Windows et Mac, thème clair |
-| ![Topologie](docs/img/fr/topologie.png) Topologie relevée en SNMP, LLDP et CDP | |
+| ![Topologie](docs/img/fr/topologie.png) Topologie relevée en SNMP, LLDP et CDP | ![Outils](docs/img/fr/outils.png) Boîte à outils : ici le plan d'adressage |
 
 Les captures montrent le réseau de démonstration intégré : il se parcourt sans rien scanner, depuis la liste vide ou depuis Réglages → *Afficher le réseau de démonstration*.
 
