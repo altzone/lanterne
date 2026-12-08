@@ -172,6 +172,7 @@ internal/
 tools/ouigen/           fabrique le registre des constructeurs
 tools/kbgen/            importe les données de Recog et de Home Assistant
 tools/msix/             prépare et fabrique le paquet Microsoft Store
+tools/captures/         refait les captures d'écran sur le réseau de démonstration
 .github/workflows/      tests sur Linux et Windows, publication des versions
 docs/                   documentation et captures d'écran
 ```

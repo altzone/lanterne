@@ -172,6 +172,7 @@ internal/
 tools/ouigen/           builds the vendor registry
 tools/kbgen/            imports data from Recog and Home Assistant
 tools/msix/             prepares and builds the Microsoft Store package
+tools/captures/         retakes the screenshots on the demo network
 .github/workflows/      tests on Linux and Windows, release publishing
 docs/                   documentation and screenshots
 ```
