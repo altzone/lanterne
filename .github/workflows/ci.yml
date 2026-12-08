@@ -150,7 +150,9 @@ jobs:
           LANTERNE_MSIX_NAME: ${{ vars.MSIX_NAME }}
           LANTERNE_MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
           LANTERNE_MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
-          LANTERNE_MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME }}
+          # Le nom réservé dans le Partner Center ; le Store refuse un paquet
+          # qui en affiche un autre.
+          LANTERNE_MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME || 'Lan-terne' }}
         run: |
           go run ./tools/msix -pack
           Get-ChildItem build/msix -Recurse -Include *.msix, *.msixbundle | Select-Object Name, Length

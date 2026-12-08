@@ -47,7 +47,7 @@ L'ancien parcours d'inscription existe encore et reste payant (environ 19 $, une
 
 ### 2. Réserver le nom
 
-*Apps and games* → *New product* → *MSIX or PWA app* → réserver le nom. Si « Lanterne » est déjà pris, en choisir un autre (« Lanterne – scanner réseau »…) : c'est ce nom, exactement, que le paquet doit porter (`-display-name`).
+*Apps and games* → *New product* → *MSIX or PWA app* → réserver le nom. C'est ce nom, exactement, que le paquet doit porter (`-display-name`) ; le nom réservé pour Lanterne est « Lan-terne ». Un second nom peut être réservé plus tard (*Gérer les noms d'application*).
 
 ### 3. Relever l'identité du produit
 
@@ -58,7 +58,7 @@ L'ancien parcours d'inscription existe encore et reste payant (environ 19 $, une
 | `Package/Identity/Name` | `-name` | `MSIX_NAME` |
 | `Package/Identity/Publisher` (`CN=…`) | `-publisher` | `MSIX_PUBLISHER` |
 | `Package/Properties/PublisherDisplayName` | `-publisher-name` | `MSIX_PUBLISHER_NAME` |
-| nom réservé, s'il n'est pas « Lanterne » | `-display-name` | `MSIX_DISPLAY_NAME` |
+| nom réservé (« Lan-terne » pour ce dépôt) | `-display-name` | `MSIX_DISPLAY_NAME`, facultative : sans elle, l'intégration continue met « Lan-terne » |
 
 Ces valeurs ne sont pas des secrets (elles sont lisibles dans tout paquet publié). Dans GitHub : *Settings* → *Secrets and variables* → *Actions* → onglet *Variables*. Tant qu'elles manquent, le paquet porte une identité d'essai que le Store refuse.
 
