@@ -76,34 +76,34 @@ const BASE = process.env.LANTERNE_URL || 'http://127.0.0.1:8765/';
     const shotFiche = async (page, name) => {
       await page.mouse.move(700, 815);
       await page.waitForTimeout(350);
-      await page.locator('.detail').screenshot({ path: `${dir}/${name}-panneau.png` });
+      await page.locator('.detail').screenshot({ path: `${dir}/${name.replace('-clair', '')}-panneau${name.endsWith('-clair') ? '-clair' : ''}.png` });
     };
 
-    let page = await open('dark');
-    await shot(page, 'appareils');
-    await row(page, 'SRV-AD01').click();
-    await shotFiche(page, 'fiche');
-    await tab(page, 'Services').click();
-    await shotFiche(page, 'services');
-    await tab(page, 'SSL').click();
-    await shotFiche(page, 'tls');
-    await row(page, 'iPhone-de-Marie').click();
-    await page.waitForTimeout(200);
-    await page.locator('.tabs button').first().click(); // la fiche garde l'onglet précédent
-    await shotFiche(page, 'mac-privee');
-    await row(page, 'gw-bureau').click();
-    await page.waitForTimeout(200);
-    await tab(page, 'Internet').click();
-    await shotFiche(page, 'passerelle');
-    for (const key of ['topologie', 'decouverte', 'certificats', 'surveillance']) {
-      await nav(page, key).click();
-      await shot(page, key);
+    // Tout est pris deux fois : en sombre (<nom>.png) et en clair
+    // (<nom>-clair.png). Le site montre la capture du thème affiché.
+    for (const [scheme, suffix] of [['dark', ''], ['light', '-clair']]) {
+      const page = await open(scheme);
+      await shot(page, 'appareils' + suffix);
+      await row(page, 'SRV-AD01').click();
+      await shotFiche(page, 'fiche' + suffix);
+      await tab(page, 'Services').click();
+      await shotFiche(page, 'services' + suffix);
+      await tab(page, 'SSL').click();
+      await shotFiche(page, 'tls' + suffix);
+      await row(page, 'iPhone-de-Marie').click();
+      await page.waitForTimeout(200);
+      await page.locator('.tabs button').first().click(); // la fiche garde l'onglet précédent
+      await shotFiche(page, 'mac-privee' + suffix);
+      await row(page, 'gw-bureau').click();
+      await page.waitForTimeout(200);
+      await tab(page, 'Internet').click();
+      await shotFiche(page, 'passerelle' + suffix);
+      for (const key of ['topologie', 'decouverte', 'certificats', 'partages', 'surveillance']) {
+        await nav(page, key).click();
+        await shot(page, key + suffix);
+      }
+      await page.context().close();
     }
-
-    page = await open('light');
-    await nav(page, 'partages').click();
-    await shot(page, 'partages');
-    await page.context().close();
   }
 
   await browser.close();

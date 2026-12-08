@@ -26,22 +26,42 @@ const STORE_URL = '';
     document.querySelectorAll('[data-direct]').forEach(function (a) { a.classList.remove('btn-primary'); });
   }
 
-  // Thème : suit le système, le bouton force l'autre. Le choix est gardé dans
-  // le navigateur (localStorage), il n'est envoyé nulle part.
+  // Thème : le site suit le réglage du système. Le bouton force l'autre thème ;
+  // revenir au thème du système efface ce choix, et le site suit de nouveau le
+  // système. Le choix est gardé dans le navigateur (localStorage), il n'est
+  // envoyé nulle part.
+  var sysLight = window.matchMedia('(prefers-color-scheme: light)');
+  var forced = function () {
+    var t = root.getAttribute('data-theme');
+    return t === 'light' || t === 'dark' ? t : null;
+  };
+  var theme = function () { return forced() || (sysLight.matches ? 'light' : 'dark'); };
   var btn = document.querySelector('.theme');
+  // Les captures suivent le thème affiché : la variante claire est choisie par
+  // une requête média, que l'on force quand le bouton contredit le système.
+  var apply = function () {
+    var f = forced();
+    var media = f === 'light' ? 'all' : f === 'dark' ? 'not all' : '(prefers-color-scheme: light)';
+    document.querySelectorAll('source[data-theme-light]').forEach(function (s) { s.media = media; });
+    var light = theme() === 'light';
+    document.querySelectorAll('a.shot[data-light]').forEach(function (a) {
+      if (!a.dataset.dark) a.dataset.dark = a.getAttribute('href');
+      a.setAttribute('href', light ? a.dataset.light : a.dataset.dark);
+    });
+    if (btn) btn.textContent = light ? btn.dataset.dark : btn.dataset.light;
+  };
+  apply();
+  sysLight.addEventListener('change', apply);
   if (btn) {
-    var dark = function () {
-      var t = root.getAttribute('data-theme');
-      return t ? t === 'dark' : !window.matchMedia('(prefers-color-scheme: light)').matches;
-    };
-    var label = function () { btn.textContent = dark() ? btn.dataset.light : btn.dataset.dark; };
     btn.hidden = false;
-    label();
     btn.addEventListener('click', function () {
-      var next = dark() ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      try { localStorage.setItem('theme', next); } catch (e) { /* navigation privée */ }
-      label();
+      var next = theme() === 'dark' ? 'light' : 'dark';
+      var same = next === (sysLight.matches ? 'light' : 'dark');
+      try {
+        if (same) localStorage.removeItem('theme'); else localStorage.setItem('theme', next);
+      } catch (e) { /* navigation privée */ }
+      if (same) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', next);
+      apply();
     });
   }
 
