@@ -111,6 +111,7 @@ If Lanterne closes by itself, the next launch offers to copy a summary of the ca
 | [Knowledge base](docs/connaissances.md) | How Lanterne recognises a device type, and how to correct or extend its data (in French) |
 | [Privacy](docs/confidentialite.md) | Privacy policy (French and English) |
 | [Microsoft Store](docs/microsoft-store.md) | Building the Store package and submitting an update (in French) |
+| [macOS](docs/macos.md) | Mac version in progress: trying it, what differs from Windows, signing (in French) |
 | [Changelog](CHANGELOG.md) | What changes from one version to the next |
 
 ## Building from source

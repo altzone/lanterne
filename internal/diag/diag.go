@@ -494,7 +494,7 @@ func checkAnnounce(ctx context.Context, st *state) (string, string) {
 		return Fail, "aucun protocole n'a démarré : " + lastPart(err) + notes(logs)
 	}
 	if len(counts) == 0 {
-		return Warn, "aucune annonce reçue en 4 s (pare-feu Windows, ou réseau sans mDNS / SSDP / NetBIOS)" + notes(logs)
+		return Warn, "aucune annonce reçue en 4 s (pare-feu du système, ou réseau sans mDNS / SSDP / NetBIOS)" + notes(logs)
 	}
 	status := OK
 	if len(hosts) == 0 {
@@ -621,7 +621,7 @@ var labels = map[string]string{
 	"udp":       "Sockets UDP",
 	"sweep":     "Détection des hôtes",
 	"announce":  "Protocoles d'annonce",
-	"capture":   "Capture (Npcap)",
+	"capture":   "Capture de niveau 2 (Npcap)",
 	"gateway":   "Passerelle",
 	"shares":    "Partages par la session",
 	"nmap":      "Nmap",

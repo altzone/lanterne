@@ -1068,6 +1068,7 @@ const dict: Record<string, Entry> = {
   "diag.c.sweep": ["Détection des hôtes", "Host discovery"],
   "diag.c.announce": ["Protocoles d'annonce", "Announcement protocols"],
   "diag.c.capture": ["Capture (Npcap)", "Capture (Npcap)"],
+  "diag.c.capture@mac": ["Capture de niveau 2", "Layer 2 capture"],
   "diag.c.gateway": ["Passerelle", "Gateway"],
   "diag.c.shares": ["Partages par la session", "Shares through the session"],
   "diag.c.nmap": ["Nmap", "Nmap"],

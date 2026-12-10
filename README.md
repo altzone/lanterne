@@ -111,6 +111,7 @@ Si Lanterne se ferme tout seul, le lancement suivant propose de copier un résum
 | [Base de connaissances](docs/connaissances.md) | Comment Lanterne reconnaît un type d'appareil, et comment corriger ou enrichir ses données |
 | [Confidentialité](docs/confidentialite.md) | Politique de confidentialité |
 | [Microsoft Store](docs/microsoft-store.md) | Fabrication du paquet du Store et envoi d'une mise à jour |
+| [macOS](docs/macos.md) | Version Mac en préparation : l'essayer, ce qui change par rapport à Windows, signature |
 | [Journal des versions](CHANGELOG.md) | Ce qui change d'une version à l'autre |
 
 ## Compiler depuis les sources
