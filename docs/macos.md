@@ -35,3 +35,21 @@ Les données sont dans `~/Library/Application Support/Lanterne`.
 2. **Mac App Store** : même code, dans le bac à sable d'Apple (accès réseau autorisé, Nmap non disponible).
 
 Les deux demandent un compte Apple Developer ; l'identifiant de l'application est `net.altzone.lanterne`.
+
+## Signer et notariser dans la CI
+
+La CI signe et fait notariser l'application dès que ces secrets existent (dépôt GitHub → Settings → Secrets and variables → Actions → *New repository secret*) :
+
+| Secret | Contenu |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | le certificat *Developer ID Application* et sa clé privée, exportés en `.p12`, encodés en base64 (`base64 -i certificat.p12 \| pbcopy`) |
+| `MACOS_CERTIFICATE_PASSWORD` | le mot de passe choisi à l'export du `.p12` |
+| `APPLE_API_KEY_P8` | le contenu du fichier `AuthKey_XXXXXXXXXX.p8` (clé d'API App Store Connect) |
+| `APPLE_API_KEY_ID` | l'identifiant de cette clé (10 caractères) |
+| `APPLE_API_ISSUER_ID` | l'identifiant d'émetteur (*Issuer ID*) affiché au-dessus de la liste des clés |
+
+**Le certificat** (sur un Mac, avec le compte titulaire de l'abonnement) : Xcode → Réglages → Comptes → *Manage Certificates* → **+** → *Developer ID Application*. Puis, dans Trousseaux d'accès, clic droit sur « Developer ID Application : … » → *Exporter* au format `.p12`, avec un mot de passe.
+
+**La clé d'API** : [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api) → Utilisateurs et accès → Intégrations → *App Store Connect API* → **+**, accès *Developer*. Le fichier `.p8` ne se télécharge qu'une fois.
+
+La clé privée du certificat ne quitte jamais les secrets de GitHub : la CI l'importe dans un trousseau temporaire, détruit à la fin du job.
