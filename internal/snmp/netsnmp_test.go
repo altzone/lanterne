@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -19,6 +20,12 @@ func startNetSNMP(t *testing.T) int {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("test d'intégration ignoré en mode court")
+	}
+	// Le snmpd livré avec macOS (net-snmp 5.6) ignore une partie de la
+	// configuration de l'essai et ne connaît ni SHA-256 ni SHA-512 : ses
+	// réponses ne disent rien de Lanterne.
+	if runtime.GOOS == "darwin" {
+		t.Skip("snmpd de macOS trop ancien pour cet essai")
 	}
 	bin, err := exec.LookPath("snmpd")
 	if err != nil {
