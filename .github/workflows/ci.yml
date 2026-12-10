@@ -45,6 +45,7 @@ jobs:
           go vet ./...
           GOOS=windows GOARCH=amd64 go vet ./...
           GOOS=windows GOARCH=arm64 go vet ./...
+          GOOS=darwin GOARCH=arm64 go vet ./...
       # Les données de la base de connaissances sont validées par ces tests :
       # une clé de vendors.tsv qui ne correspond à rien dans le registre échoue.
       - name: Tests
@@ -117,6 +118,77 @@ jobs:
           path: |
             build/bin/*.exe
             ${{ runner.temp }}/diagnostic-${{ matrix.arch }}.txt
+          if-no-files-found: warn
+
+  # L'application Mac universelle (Apple Silicon et Intel), non signée tant
+  # que les certificats Apple ne sont pas fournis : elle s'ouvre par clic
+  # droit → Ouvrir. Voir docs/macos.md.
+  macos:
+    name: macOS (universel)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      # Sur un vrai macOS : table de routage et table ARP lues par sysctl,
+      # ping ICMP sans droits, sockets. Le trousseau est éprouvé à part.
+      - name: Tests
+        env:
+          LANTERNE_NO_KEYCHAIN: "1"
+        run: go test ./... -count=1
+      - name: Trousseau
+        run: go test ./internal/secret -count=1 -v -timeout 90s
+      - name: Scan du poste
+        env:
+          LANTERNE_NO_KEYCHAIN: "1"
+        run: go test ./internal/engine -run TestScanSelf -count=1 -v
+      - name: Construction
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          wails build -platform darwin/universal -skipbindings -s
+          lipo -info build/bin/Lanterne.app/Contents/MacOS/Lanterne
+          plutil -p build/bin/Lanterne.app/Contents/Info.plist
+      - name: Diagnostic
+        env:
+          LANTERNE_DIAG_SKIP: sweep,gateway,shares,notify
+          LANTERNE_NO_KEYCHAIN: "1"
+        run: |
+          report="$RUNNER_TEMP/diagnostic-macos.txt"
+          set +e
+          perl -e 'alarm 180; exec @ARGV' build/bin/Lanterne.app/Contents/MacOS/Lanterne --diag "$report"
+          code=$?
+          set -e
+          if [ -f "$report" ]; then cat "$report"; else echo "aucun rapport produit"; exit 1; fi
+          crash="$HOME/Library/Application Support/Lanterne/crash.log"
+          if [ -f "$crash" ] && grep -v '^# ' "$crash" | grep -q '[^[:space:]]'; then cat "$crash"; echo "arrêt anormal pendant le diagnostic"; exit 1; fi
+          # 0 : tout est bon ; 1 : au moins une vérification en échec (lue dans le rapport).
+          if [ "$code" -gt 1 ]; then echo "code de sortie inattendu : $code"; exit 1; fi
+      - name: Image disque
+        run: |
+          mkdir -p build/dmg
+          cp -R build/bin/Lanterne.app build/dmg/
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname Lanterne -srcfolder build/dmg -ov -format UDZO build/bin/Lanterne-macos.dmg
+          ls -la build/bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lanterne-macos
+          path: |
+            build/bin/Lanterne-macos.dmg
+            ${{ runner.temp }}/diagnostic-macos.txt
           if-no-files-found: warn
 
   # Le paquet pour le Microsoft Store (x64 et ARM64 réunis). Sans les

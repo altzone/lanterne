@@ -438,13 +438,20 @@ func (a *App) OpenToolPage(tool string) error {
 	if !ok {
 		return errors.New("outil inconnu")
 	}
+	if onMac && tool == "nmap" {
+		url = "https://nmap.org/download.html#macosx"
+	}
 	return a.platform.OpenURL(url)
 }
 
-// OpenRDP lance le client Bureau à distance.
+// OpenRDP lance le client Bureau à distance (sous macOS, Windows App).
 func (a *App) OpenRDP(ip string) error {
-	if net.ParseIP(ip) == nil {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Zone() != "" {
 		return errors.New("adresse invalide")
+	}
+	if onMac {
+		return a.platform.Launch("open", rdpURL(addr))
 	}
 	return a.platform.Launch("mstsc.exe", "/v:"+ip)
 }
@@ -463,7 +470,8 @@ func validSSHUser(user string) bool {
 	return true
 }
 
-// OpenShare ouvre un partage de fichiers d'un appareil dans l'Explorateur.
+// OpenShare ouvre un partage de fichiers d'un appareil dans l'Explorateur
+// (sous macOS, le Finder).
 //
 // L'Explorateur présente la session Windows de l'utilisateur à l'hôte qu'il
 // ouvre. Il n'est donc lancé que vers un partage relevé sur un appareil qu'un
@@ -495,6 +503,9 @@ func (a *App) OpenShare(ip, share string) error {
 	}
 	if !hasOpenableShare(d.Shares, share) {
 		return errors.New("ce partage n'a pas été relevé sur cet appareil, ou ne s'ouvre pas comme un dossier")
+	}
+	if onMac {
+		return a.platform.Launch("open", smbURL(addr, share))
 	}
 	return a.platform.Launch("explorer.exe", `\\`+shares.UNCHost(addr)+`\`+share)
 }

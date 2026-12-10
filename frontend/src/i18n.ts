@@ -944,6 +944,7 @@ const dict: Record<string, Entry> = {
     "The buttons open each tool's official page: Lanterne installs nothing itself. The Nmap installer also offers Npcap. Npcap is free for up to 5 computers. Once installed, click “Check again”: no need to restart Lanterne.",
   ],
   "set.tools.status": ["Nmap : {nmap} · Npcap : {npcap}", "Nmap: {nmap} · Npcap: {npcap}"],
+  "set.tools.status.nmap": ["Nmap : {nmap}", "Nmap: {nmap}"],
   "set.tools.yes": ["détecté", "detected"],
   "set.tools.no": ["non détecté", "not detected"],
   "set.tools.blocked": ["présent, mais inutilisable", "present, but unusable"],
@@ -1036,6 +1037,19 @@ const dict: Record<string, Entry> = {
     "Checks every mechanism scanning relies on, on this PC: ARP, ping, TCP and UDP probes, announcement protocols, capture, encryption, Windows session, notifications. Nothing is changed. The report contains no computer name, account name or public IP address, and MAC addresses are cut down to the vendor prefix.",
   ],
   "diag.run": ["Lancer le diagnostic", "Run diagnostics"],
+  // Variantes macOS (voir t) : remplacent le texte écrit pour Windows.
+  "term.external.hint@mac": ["Ouvre la session SSH dans le Terminal du Mac", "Opens the SSH session in the Mac Terminal"],
+  "set.language.auto@mac": ["Automatique (langue de macOS)", "Automatic (macOS language)"],
+  "set.theme.auto@mac": ["Automatique (thème de macOS)", "Automatic (macOS theme)"],
+  "set.snmp.storage@mac": ["Les mots de passe SNMPv3 sont chiffrés par une clé gardée dans votre trousseau macOS ; les communautés sont enregistrées en clair dans votre dossier utilisateur.", "SNMPv3 passwords are encrypted with a key kept in your macOS keychain; communities are saved in clear text in your user folder."],
+  "set.shares.storage@mac": ["Le mot de passe est chiffré par une clé gardée dans votre trousseau macOS : seul votre compte, sur ce Mac, peut le relire. Il n'est envoyé qu'aux hôtes à adresse privée.", "The password is encrypted with a key kept in your macOS keychain: only your account, on this Mac, can read it back. It is only sent to hosts with a private address."],
+  "set.secrets.unsaved@mac": ["Le trousseau macOS n'est pas accessible : les mots de passe ne sont pas enregistrés et devront être saisis de nouveau au prochain lancement.", "The macOS keychain is not accessible: passwords are not saved and must be entered again at next launch."],
+  "set.secrets.unreadable@mac": ["Un mot de passe enregistré n'a pas pu être relu avec la clé du trousseau. Il est conservé tel quel ; saisissez-le de nouveau pour le remplacer.", "A saved password could not be read back with the keychain key. It is kept as it is; enter it again to replace it."],
+  "set.capture.missing@mac": ["Sur Mac, l'écoute directe de LLDP et CDP demande les droits administrateur : ils sont lus en SNMP sur les switches.", "On a Mac, listening for LLDP and CDP directly requires administrator rights: they are read over SNMP on switches."],
+  "set.tools.hint@mac": ["Le bouton ouvre la page officielle de Nmap : Lanterne n'installe rien lui-même. Avec Homebrew : « brew install nmap ». L'installation faite, cliquez sur « Vérifier à nouveau ».", "The button opens the official Nmap page: Lanterne installs nothing itself. With Homebrew: “brew install nmap”. Once installed, click “Check again”."],
+  "share.open@mac": ["Ouvrir dans le Finder", "Open in Finder"],
+  "diag.intro@mac": ["Vérifie sur ce Mac chaque mécanisme dont le scan dépend : table ARP, ping, sondes TCP et UDP, protocoles d'annonce, chiffrement, notifications. Rien n'est modifié. Le rapport ne contient ni nom de poste, ni nom de compte, ni adresse IP publique, et les adresses MAC y sont réduites au préfixe constructeur.", "Checks every mechanism scanning relies on, on this Mac: ARP table, ping, TCP and UDP probes, announcement protocols, encryption, notifications. Nothing is changed. The report contains no computer name, account name or public IP address, and MAC addresses are cut down to the vendor prefix."],
+  "mac.why.silent.help@mac": ["L'appareil est bien sur ce réseau — il s'y est annoncé — mais macOS ne connaissait pas son adresse MAC à la fin du scan. C'est fréquent quand il est en veille ou que la borne Wi-Fi filtre les demandes ARP. Relancez un scan : l'adresse est notée dès qu'elle est connue.", "The device is on this network (it announced itself) but macOS did not know its MAC address at the end of the scan. This is common when it is asleep or when the Wi-Fi access point filters ARP requests. Scan again: the address is recorded as soon as it is known."],
   "diag.again": ["Relancer", "Run again"],
   "diag.running": ["Diagnostic en cours…", "Running diagnostics…"],
   "diag.save": ["Enregistrer le rapport", "Save report"],
@@ -1283,7 +1297,8 @@ const dict: Record<string, Entry> = {
 
 /** Traduit une clé, avec remplacement des {paramètres}. */
 export function t(key: string, params?: Record<string, string | number>): string {
-  const e = dict[key];
+  // Sous macOS, une clé « …@mac » remplace le texte écrit pour Windows.
+  const e = (getState().caps?.os === "darwin" && dict[key + "@mac"]) || dict[key];
   let s = e ? e[getState().lang === "en" ? 1 : 0] : key;
   if (params) {
     for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, String(v));

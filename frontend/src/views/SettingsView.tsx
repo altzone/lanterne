@@ -62,8 +62,10 @@ function captureStateOf(caps: Capabilities | null | undefined): string {
 function ToolsInstall({ caps }: { caps: Capabilities | null | undefined }) {
   const [busy, setBusy] = useState(false);
   const nmap = !!caps?.nmapPath;
+  // Sous macOS, pas de Npcap : seul Nmap s'installe.
+  const mac = caps?.os === "darwin";
   const capture = captureStateOf(caps);
-  if (nmap && capture !== "missing") return null;
+  if (nmap && (mac || capture !== "missing")) return null;
   const recheck = async () => {
     setBusy(true);
     const next = await api.capabilities().catch(() => undefined);
@@ -71,6 +73,10 @@ function ToolsInstall({ caps }: { caps: Capabilities | null | undefined }) {
     if (!next) return;
     setState({ caps: next });
     const state = captureStateOf(next);
+    if (mac) {
+      toast("info", t("set.tools.status.nmap", { nmap: t(next.nmapPath ? "set.tools.yes" : "set.tools.no") }));
+      return;
+    }
     toast(
       "info",
       t("set.tools.status", {
@@ -87,7 +93,7 @@ function ToolsInstall({ caps }: { caps: Capabilities | null | undefined }) {
             {t("set.nmap.get")}
           </Button>
         )}
-        {capture === "missing" && (
+        {capture === "missing" && !mac && (
           <Button icon={<ExternalLink size={15} />} onClick={() => run(api.openToolPage("npcap"))}>
             {t("set.capture.get")}
           </Button>
@@ -299,6 +305,7 @@ export function SettingsView() {
   const shares = s.shares ?? { enabled: false, useSession: false, tryGuest: false, testAccess: false };
   const setShares = (patch: Partial<Settings["shares"]>) => setS({ ...s, shares: { ...shares, ...patch } });
   const sessionOK = !!caps?.shareSession;
+  const mac = caps?.os === "darwin";
 
   const disabled = new Set(s.discovery.disabled ?? []);
   const toggleProto = (id: string) => {
@@ -409,7 +416,9 @@ export function SettingsView() {
               <input type="number" min={2} max={60} value={s.discovery.durationSec} onChange={(e) => setS({ ...s, discovery: { ...s.discovery, durationSec: num(e.target.value, s.discovery.durationSec) } })} />
             </Field>
           </div>
-          <Toggle checked={s.discovery.useCapture} onChange={(v) => setS({ ...s, discovery: { ...s.discovery, useCapture: v } })} label={t("set.discovery.capture")} />
+          {!mac && (
+            <Toggle checked={s.discovery.useCapture} onChange={(v) => setS({ ...s, discovery: { ...s.discovery, useCapture: v } })} label={t("set.discovery.capture")} />
+          )}
           <Toggle
             checked={s.discovery.gateway}
             onChange={(v) => setS({ ...s, discovery: { ...s.discovery, gateway: v } })}
@@ -420,13 +429,15 @@ export function SettingsView() {
 
         <Card title={t("set.shares")}>
           <Toggle checked={shares.enabled} onChange={(v) => setShares({ enabled: v })} label={t("set.shares.enabled")} hint={t("set.shares.enabled.hint")} />
-          <Toggle
-            checked={shares.useSession && sessionOK}
-            disabled={!shares.enabled || !sessionOK}
-            onChange={(v) => setShares({ useSession: v })}
-            label={t("set.shares.session")}
-            hint={sessionOK ? t("set.shares.session.hint") : t("set.shares.session.unavailable")}
-          />
+          {!mac && (
+            <Toggle
+              checked={shares.useSession && sessionOK}
+              disabled={!shares.enabled || !sessionOK}
+              onChange={(v) => setShares({ useSession: v })}
+              label={t("set.shares.session")}
+              hint={sessionOK ? t("set.shares.session.hint") : t("set.shares.session.unavailable")}
+            />
+          )}
           <Toggle checked={shares.tryGuest} disabled={!shares.enabled} onChange={(v) => setShares({ tryGuest: v })} label={t("set.shares.guest")} hint={t("set.shares.guest.hint")} />
           <Toggle checked={shares.testAccess} disabled={!shares.enabled} onChange={(v) => setShares({ testAccess: v })} label={t("set.shares.test")} hint={t("set.shares.test.hint")} />
           <div className="field field-wide">
@@ -444,7 +455,7 @@ export function SettingsView() {
             </div>
           </div>
           <p className="note-line">
-            <Info size={14} /> {caps?.secrets ? t("set.shares.storage") : caps?.os === "windows" ? t("set.secrets.unsaved") : t("set.shares.storage.plain")}
+            <Info size={14} /> {caps?.secrets ? t("set.shares.storage") : caps?.os === "windows" || caps?.os === "darwin" ? t("set.secrets.unsaved") : t("set.shares.storage.plain")}
           </p>
           {caps?.secretsUnreadable && (
             <p className="note-line">
@@ -474,7 +485,7 @@ export function SettingsView() {
             </Field>
           </div>
           <p className="note-line">
-            <Info size={14} /> {caps?.secrets ? t("set.snmp.storage") : caps?.os === "windows" ? t("set.secrets.unsaved") : t("set.snmp.storage.plain")}
+            <Info size={14} /> {caps?.secrets ? t("set.snmp.storage") : caps?.os === "windows" || caps?.os === "darwin" ? t("set.secrets.unsaved") : t("set.snmp.storage.plain")}
           </p>
           {caps?.secretsUnreadable && (
             <p className="note-line">

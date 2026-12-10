@@ -80,6 +80,7 @@ function ConnectPane() {
   const draft = useStore((s) => s.termDraft);
   const devices = useStore((s) => s.devices);
   const demo = useStore((s) => !!s.caps?.demo);
+  const mac = useStore((s) => s.caps?.os === "darwin");
   const [protocol, setProtocol] = useState<TermProtocol>("ssh");
   const [host, setHost] = useState("");
   const [port, setPort] = useState("");
@@ -361,7 +362,7 @@ function ConnectPane() {
               <Button type="submit" variant="primary" icon={<SquareTerminal size={15} />} busy={busy} disabled={!ready}>
                 {t("term.connect")}
               </Button>
-              {!demo && (
+              {!demo && !(mac && protocol === "telnet") && (
                 <Button
                   icon={<ExternalLink size={14} />}
                   disabled={!host.trim()}
@@ -404,6 +405,7 @@ function ConnectPane() {
 function SessionPane({ tab }: { tab: TermTab }) {
   const host = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const mac = useStore((s) => s.caps?.os === "darwin");
   useEffect(() => (host.current ? attachTerminal(tab.id, host.current) : undefined), [tab.id]);
 
   const reconnect = async () => {
@@ -434,7 +436,9 @@ function SessionPane({ tab }: { tab: TermTab }) {
           <Button size="sm" variant="ghost" icon={<ClipboardPaste size={15} />} title={t("term.paste")} disabled={tab.status !== "open"} onClick={() => pasteInto(tab.id)} />
           <Button size="sm" variant="ghost" icon={<Eraser size={15} />} title={t("term.clear.screen")} onClick={() => clearTerminal(tab.id)} />
           <Button size="sm" variant="ghost" icon={<Save size={15} />} title={t("term.save")} onClick={() => saveTerminal(tab.id)} />
-          {!tab.demo && <Button size="sm" variant="ghost" icon={<ExternalLink size={15} />} title={t("term.external.hint")} onClick={() => openExternal(tab)} />}
+          {!tab.demo && !(mac && tab.protocol === "telnet") && (
+            <Button size="sm" variant="ghost" icon={<ExternalLink size={15} />} title={t("term.external.hint")} onClick={() => openExternal(tab)} />
+          )}
         </div>
       </div>
       <div className="term-host" ref={host} />

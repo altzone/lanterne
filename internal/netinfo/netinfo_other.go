@@ -4,23 +4,21 @@ package netinfo
 
 import (
 	"bufio"
-	"encoding/binary"
 	"net"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/altzone/lanterne/internal/model"
 )
 
-// Networks liste les interfaces actives ayant une adresse IPv4 (Linux et
-// autres Unix ; sert au développement et aux tests).
+// Networks liste les interfaces actives ayant une adresse IPv4 (macOS ;
+// Linux et autres Unix pour le développement et les tests).
 func Networks() ([]model.Network, error) {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil, err
 	}
-	gws := defaultGateways()
+	gws, primary := defaultGateways()
 	dns := resolvers()
 	var out []model.Network
 	for _, ifc := range ifaces {
@@ -39,7 +37,7 @@ func Networks() ([]model.Network, error) {
 			}
 			ones, _ := ipn.Mask.Size()
 			n := model.Network{
-				Name: ifc.Name, Index: ifc.Index, Kind: kindOf(ifc.Name),
+				Name: ifc.Name, Index: ifc.Index, Kind: kindOf(ifc.Name), Description: describe(ifc.Name),
 				IP: ip.String(), PrefixLen: ones, DNS: dns,
 			}
 			if len(ifc.HardwareAddr) == 6 {
@@ -52,7 +50,15 @@ func Networks() ([]model.Network, error) {
 			out = append(out, n)
 		}
 	}
-	// Une seule interface par défaut.
+	// Une seule interface par défaut : celle de la route par défaut du
+	// système quand il la désigne, sinon la première.
+	if primary != "" {
+		for i := range out {
+			if out[i].IsDefault && out[i].Name != primary {
+				out[i].IsDefault = false
+			}
+		}
+	}
 	seen := false
 	for i := range out {
 		if out[i].IsDefault {
@@ -63,48 +69,6 @@ func Networks() ([]model.Network, error) {
 		}
 	}
 	return finish(out), nil
-}
-
-func kindOf(name string) string {
-	switch {
-	case strings.HasPrefix(name, "wl"):
-		return "wifi"
-	case strings.HasPrefix(name, "en"), strings.HasPrefix(name, "eth"):
-		return "ethernet"
-	case strings.HasPrefix(name, "tun"), strings.HasPrefix(name, "tap"), strings.HasPrefix(name, "wg"), strings.HasPrefix(name, "ppp"):
-		return "vpn"
-	case strings.HasPrefix(name, "docker"), strings.HasPrefix(name, "br-"), strings.HasPrefix(name, "veth"), strings.HasPrefix(name, "virbr"):
-		return "virtual"
-	}
-	return "other"
-}
-
-// defaultGateways lit /proc/net/route : interface → passerelle par défaut.
-func defaultGateways() map[string]string {
-	out := map[string]string{}
-	f, err := os.Open("/proc/net/route")
-	if err != nil {
-		return out
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Scan() // en-tête
-	for sc.Scan() {
-		fs := strings.Fields(sc.Text())
-		if len(fs) < 4 || fs[1] != "00000000" {
-			continue
-		}
-		v, err := strconv.ParseUint(fs[2], 16, 32)
-		if err != nil || v == 0 {
-			continue
-		}
-		b := make([]byte, 4)
-		binary.LittleEndian.PutUint32(b, uint32(v))
-		if _, dup := out[fs[0]]; !dup {
-			out[fs[0]] = net.IP(b).String()
-		}
-	}
-	return out
 }
 
 func resolvers() []string {

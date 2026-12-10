@@ -1,5 +1,5 @@
 // Package diag vérifie, sur le poste, chaque mécanisme dont le scan dépend :
-// ARP, ICMP, TCP, UDP et multicast, capture, DPAPI, session Windows, lecture
+// ARP, ICMP, TCP, UDP et multicast, capture, chiffrement, session Windows, lecture
 // de la passerelle. Le rapport dit ce qui marche, ce qui échoue et pourquoi,
 // sans rien modifier sur le réseau.
 //
@@ -225,20 +225,24 @@ func checkStorage(_ context.Context, st *state) (string, string) {
 
 func checkSecrets(context.Context, *state) (string, string) {
 	if !secret.Supported() {
-		return Info, "chiffrement DPAPI réservé à Windows"
+		return Info, "pas de chiffrement des mots de passe sur ce système"
+	}
+	how := "DPAPI"
+	if runtime.GOOS == "darwin" {
+		how = "trousseau macOS"
 	}
 	const sample = "lanterne-diagnostic-é"
 	sealed, err := secret.Seal(sample)
 	if err != nil {
-		return Fail, "DPAPI : " + lastPart(err) + " ; les mots de passe saisis ne seront pas enregistrés"
+		return Fail, how + " : " + lastPart(err) + " ; les mots de passe saisis ne seront pas enregistrés"
 	}
 	if !secret.Sealed(sealed) {
-		return Fail, "DPAPI n'a pas chiffré la valeur"
+		return Fail, how + " : la valeur n'a pas été chiffrée"
 	}
 	if back, err := secret.Open(sealed); err != nil || back != sample {
-		return Fail, "DPAPI ne relit pas la valeur chiffrée"
+		return Fail, how + " : la valeur chiffrée n'est pas relue"
 	}
-	return OK, "chiffrement et relecture DPAPI corrects"
+	return OK, "chiffrement et relecture corrects (" + how + ")"
 }
 
 func checkICMP(ctx context.Context, st *state) (string, string) {
@@ -260,7 +264,7 @@ func checkICMP(ctx context.Context, st *state) (string, string) {
 
 func checkARP(_ context.Context, st *state) (string, string) {
 	if runtime.GOOS != "windows" {
-		return Info, "ARP actif réservé à Windows"
+		return Info, "ARP actif réservé à Windows : la table ARP du système est lue après les sondes"
 	}
 	if !st.gw.IsValid() {
 		return Warn, "pas de passerelle à interroger"

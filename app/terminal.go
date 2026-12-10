@@ -382,12 +382,18 @@ func (a *App) SaveTerminalLog(host, text string) (string, error) {
 		name += "-" + b.String()
 	}
 	name += "-" + time.Now().Format("20060102-150405") + ".txt"
-	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	if onMac {
+		return a.platform.SaveFile(name, []byte(text))
+	}
+	// Pour le Bloc-notes : fins de ligne de Windows et marque UTF-8.
+	text = strings.ReplaceAll(text, "\n", "\r\n")
 	return a.platform.SaveFile(name, []byte("\ufeff"+text))
 }
 
 // OpenExternalTerminal ouvre la session dans un programme externe : PuTTY
-// s'il est installé, sinon le client OpenSSH de Windows pour SSH.
+// s'il est installé, sinon le client OpenSSH de Windows pour SSH ; sous
+// macOS, le Terminal.
 func (a *App) OpenExternalTerminal(protocol, host string, port int, user string) error {
 	host, user = strings.TrimSpace(host), strings.TrimSpace(user)
 	// « % » (zone IPv6) est exclu ici : le nom passe par une ligne de
@@ -404,6 +410,17 @@ func (a *App) OpenExternalTerminal(protocol, host string, port int, user string)
 	target := host
 	if user != "" {
 		target = user + "@" + host
+	}
+	if onMac {
+		// Le Terminal du Mac ouvre les adresses ssh:// ; Telnet n'existe plus
+		// dans macOS depuis 10.13.
+		if protocol == term.SSH {
+			return a.platform.Launch("open", sshURL(user, host, port))
+		}
+		if protocol == term.Telnet {
+			return errors.New("macOS ne fournit plus de client Telnet : utilisez le terminal de Lanterne")
+		}
+		return errors.New("protocole inconnu")
 	}
 	switch protocol {
 	case term.SSH:

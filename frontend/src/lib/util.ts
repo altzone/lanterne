@@ -1,6 +1,6 @@
 // Fonctions utilitaires partagées par les vues.
 import type { DataProblem, Device, Network, Port, PortMapping, Share, ShareScan, TLSReport } from "../types";
-import { toast } from "../store";
+import { getState, toast } from "../store";
 import { t } from "../i18n";
 
 /** Ce qu'il est advenu d'un fichier de données trouvé illisible au lancement. */
@@ -215,6 +215,8 @@ export function openShares(d: Device): Share[] {
 export function sharePath(ip: string, sh: Share): string {
   if (sh.protocol === "afp") return `afp://${ip}/${encodeURIComponent(sh.name)}`;
   if (sh.protocol === "adisk") return `smb://${ip}/${encodeURIComponent(sh.name)}`;
+  // Sous macOS, le Finder attend une adresse smb:// (Aller → Se connecter au serveur).
+  if (getState().caps?.os === "darwin") return `smb://${ip.includes(":") ? `[${ip}]` : ip}/${encodeURIComponent(sh.name)}`;
   return `\\\\${ip}\\${sh.name}`;
 }
 

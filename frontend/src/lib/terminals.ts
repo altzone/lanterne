@@ -127,12 +127,24 @@ function create(spec: TermSpec): Live {
   term.onResize(({ cols, rows }) => {
     if (l.alive) void api.termResize(l.id, cols, rows).catch(() => {});
   });
-  // Raccourcis de copie et de collage, comme dans le Terminal Windows. Pour
-  // coller, il suffit de laisser faire le navigateur : xterm reçoit le texte.
+  // Raccourcis de copie et de collage, comme dans le Terminal Windows ou
+  // celui du Mac (Cmd+C, Cmd+V ; Ctrl+C y reste toujours l'interruption).
+  // Pour coller, il suffit de laisser faire le navigateur : xterm reçoit le
+  // texte.
+  const mac = getState().caps?.os === "darwin";
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== "keydown") return true;
     const key = e.key.toLowerCase();
-    const copy = (e.ctrlKey && e.shiftKey && key === "c") || (e.ctrlKey && !e.shiftKey && key === "insert") || (e.ctrlKey && !e.shiftKey && !e.altKey && key === "c" && term.hasSelection());
+    if (mac && e.metaKey) {
+      if (key === "c" && term.hasSelection()) {
+        copySelection(id);
+        e.preventDefault();
+        return false;
+      }
+      // Cmd+V et les autres raccourcis du Mac restent au système.
+      return false;
+    }
+    const copy = (e.ctrlKey && e.shiftKey && key === "c") || (e.ctrlKey && !e.shiftKey && key === "insert") || (!mac && e.ctrlKey && !e.shiftKey && !e.altKey && key === "c" && term.hasSelection());
     if (copy) {
       copySelection(id);
       e.preventDefault();

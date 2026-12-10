@@ -37,13 +37,14 @@ export function AccessBadge({ d, share }: { d: Device; share: Share }) {
  * et pas pour une imprimante, que Windows installerait.
  */
 export function ShareActions({ d, share }: { d: Device; share: Share }) {
-  const windows = useStore((s) => s.caps?.os === "windows");
+  // L'Explorateur sous Windows, le Finder sous macOS.
+  const desktop = useStore((s) => s.caps?.os === "windows" || s.caps?.os === "darwin");
   const demo = useStore((s) => !!s.caps?.demo);
   const folder = share.kind === "disk" || share.kind === "timemachine";
   const openable = share.protocol === "smb" && folder && d.online && d.status !== "gone" && !demo;
   return (
     <span className="share-actions">
-      {openable && (windows || !api.inWails) && (
+      {openable && (desktop || !api.inWails) && (
         <Button variant="ghost" size="sm" icon={<FolderOpen size={14} />} title={t("share.open")} onClick={() => run(api.openShare(d.ip, share.name))} />
       )}
       <Button variant="ghost" size="sm" icon={<Copy size={14} />} title={t("share.copy")} onClick={() => copyText(sharePath(d.ip, share))} />

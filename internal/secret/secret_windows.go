@@ -11,6 +11,8 @@ import (
 
 const available = true
 
+const prefix = "dpapi:"
+
 func blob(b []byte) *windows.DataBlob {
 	if len(b) == 0 {
 		return &windows.DataBlob{}

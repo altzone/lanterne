@@ -8,9 +8,13 @@ import (
 	"net"
 )
 
+// captureUnavailable dit pourquoi : sous macOS et Linux, lire les trames
+// brutes demande les droits administrateur, que Lanterne ne prend pas.
+const captureUnavailable = "l'écoute de niveau 2 demande les droits administrateur sur ce système ; LLDP et CDP sont lus en SNMP sur les switches"
+
 // captureAvailable : pas de capture hors de Windows.
 func captureAvailable() (bool, string) {
-	return false, "l'écoute de niveau 2 n'est disponible que sous Windows avec Npcap"
+	return false, captureUnavailable
 }
 
 func captureState() string { return CaptureMissing }

@@ -1,5 +1,6 @@
 // Package secret protège les mots de passe enregistrés sur le disque. Sous
-// Windows ils sont chiffrés par DPAPI : seul le compte Windows qui les a
+// Windows ils sont chiffrés par DPAPI ; sous macOS, par une clé gardée dans
+// le trousseau de l'utilisateur. Dans les deux cas, seul le compte qui les a
 // saisis peut les relire, et seulement sur ce poste.
 package secret
 
@@ -11,7 +12,9 @@ import (
 	"sync"
 )
 
-const prefix = "dpapi:"
+// prefixes : formes chiffrées connues, une par système (prefix, propre à
+// chaque fichier de système, est celle de ce poste).
+var prefixes = []string{"dpapi:", "keychain:"}
 
 // ErrUnreadable : la forme enregistrée est chiffrée, mais ce compte ne peut
 // pas la relire (autre compte, autre poste, ou clé du profil indisponible).
@@ -19,7 +22,7 @@ var ErrUnreadable = errors.New("secret illisible")
 
 // Seal retourne la forme à enregistrer d'un secret.
 //
-// Sous Windows, un échec du chiffrement rend une erreur : l'appelant ne doit
+// Sous Windows et macOS, un échec du chiffrement rend une erreur : l'appelant ne doit
 // alors rien écrire, surtout pas le secret en clair. Sur les autres systèmes
 // (développement), il n'y a pas de chiffrement et le secret est rendu tel
 // quel ; Supported le dit.
@@ -32,7 +35,7 @@ func Seal(plain string) (string, error) {
 	}
 	out, err := protect([]byte(plain))
 	if err != nil {
-		return "", fmt.Errorf("chiffrement par Windows impossible : %w", err)
+		return "", fmt.Errorf("chiffrement par le système impossible : %w", err)
 	}
 	return prefix + base64.StdEncoding.EncodeToString(out), nil
 }
@@ -43,6 +46,9 @@ func Seal(plain string) (string, error) {
 func Open(stored string) (string, error) {
 	if !Sealed(stored) {
 		return stored, nil
+	}
+	if !strings.HasPrefix(stored, prefix) {
+		return "", fmt.Errorf("%w : chiffré sur un autre système", ErrUnreadable)
 	}
 	raw, err := base64.StdEncoding.DecodeString(stored[len(prefix):])
 	if err != nil {
@@ -56,7 +62,14 @@ func Open(stored string) (string, error) {
 }
 
 // Sealed dit si une forme enregistrée est chiffrée.
-func Sealed(stored string) bool { return strings.HasPrefix(stored, prefix) }
+func Sealed(stored string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(stored, p) {
+			return true
+		}
+	}
+	return false
+}
 
 // Supported indique si ce système sait chiffrer les secrets.
 func Supported() bool { return available }
