@@ -3,6 +3,18 @@
 Les exécutables de chaque version sont sur la page des [versions](https://github.com/altzone/lanterne/releases).
 The executables of each version are on the [releases](https://github.com/altzone/lanterne/releases) page.
 
+## 1.2.0
+
+**Français** — Lanterne sur Mac.
+
+- **Préversion macOS.** `Lanterne-macos.dmg` : une application universelle (Apple Silicon et Intel), pour macOS 12 et suivants, avec les mêmes vues que sur Windows : scan, fiches, terminal SSH et Telnet, boîte à outils, SNMP, routage, topologie, surveillance. Les adresses MAC viennent de la table ARP du système, le ping se fait sans droits administrateur, les mots de passe enregistrés sont chiffrés par une clé gardée dans le trousseau. Les partages s'ouvrent dans le Finder, le bureau à distance dans Windows App, SSH dans le Terminal. L'application n'est pas encore notarisée par Apple : la première ouverture passe par Réglages Système → Confidentialité et sécurité → *Ouvrir quand même*. Détails : [docs/macos.md](docs/macos.md).
+- Windows : rien ne change, à part quelques textes du diagnostic.
+
+**English** — Lanterne on the Mac.
+
+- **macOS preview.** `Lanterne-macos.dmg`: a universal app (Apple Silicon and Intel), for macOS 12 and later, with the same views as on Windows: scan, device sheets, SSH and Telnet terminal, toolbox, SNMP, routing, topology, monitoring. MAC addresses come from the system ARP table, ping works without administrator rights, saved passwords are encrypted with a key kept in the keychain. Shares open in the Finder, remote desktop in Windows App, SSH in Terminal. The app is not notarized by Apple yet: the first launch goes through System Settings → Privacy & Security → *Open Anyway*. Details (in French): [docs/macos.md](docs/macos.md).
+- Windows: nothing changes, apart from a few diagnostic texts.
+
 ## 1.1.0
 
 **Français** — la boîte à outils, le terminal et le routage.

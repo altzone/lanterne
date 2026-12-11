@@ -71,7 +71,7 @@ Le Store impose deux règles :
 - le **premier nombre ne peut pas être 0** : la première version publiée sera au moins `1.0.0` ;
 - le quatrième nombre lui est réservé et reste à 0 : l'outil l'ajoute lui-même (`1.0.0` devient `1.0.0.0`).
 
-Lanterne est en `1.1.0`. La version `1.0.1` est celle qui a été publiée la première ; la `1.1.0` s'envoie comme une mise à jour (Partner Center → le produit → *Mettre à jour*), avec le texte « Nouveautés de cette version » de [store/fiche.md](store/fiche.md).
+Lanterne est en `1.2.0`. La version `1.0.1` est celle qui a été publiée la première, puis la `1.1.0` comme une mise à jour (Partner Center → le produit → *Mettre à jour*), avec le texte « Nouveautés de cette version » de [store/fiche.md](store/fiche.md). La `1.2.0` ajoute surtout l'application Mac : pour Windows, elle ne change que des textes du diagnostic, et l'envoyer au Store n'a rien d'urgent.
 
 Chaque envoi doit porter une version plus grande que le précédent. La version se change à deux endroits, qu'un test garde identiques : `productVersion` dans `wails.json` et `Version` dans `app/app.go` (et, pour la cohérence, `version` dans `frontend/package.json`).
 

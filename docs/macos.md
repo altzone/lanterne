@@ -1,14 +1,29 @@
 # Lanterne sur macOS
 
-Version en cours de préparation. L'intégration continue construit à chaque envoi une application universelle (Apple Silicon et Intel), pour macOS 12 Monterey et suivants : artefact `lanterne-macos` du workflow **CI**, qui contient `Lanterne-macos.dmg`.
+Préversion, depuis la 1.2.0 : une application universelle (Apple Silicon et Intel), pour macOS 12 Monterey et suivants.
 
-## Essayer la version de la CI
+**Télécharger :** [Lanterne-macos.dmg](https://github.com/altzone/lanterne/releases/latest/download/Lanterne-macos.dmg) (page des [versions](https://github.com/altzone/lanterne/releases)). L'intégration continue en construit aussi une à chaque envoi : artefact `lanterne-macos` du workflow **CI**.
 
-Tant que les certificats Apple ne sont pas en place, l'application n'est pas signée et macOS refuse de l'ouvrir d'un double-clic.
+## Installer
+
+Tant que les certificats Apple ne sont pas en place, l'application n'est ni signée par un développeur identifié ni notarisée : macOS refuse de l'ouvrir d'un double-clic la première fois.
 
 1. Ouvrir `Lanterne-macos.dmg` et glisser **Lanterne** dans **Applications**.
-2. Dans le Finder, clic droit sur Lanterne → **Ouvrir**, puis confirmer. Sur les versions récentes de macOS, si ce choix n'est pas proposé : Réglages Système → Confidentialité et sécurité → **Ouvrir quand même**.
-3. Au premier scan, macOS demande l'accès au **réseau local** : il faut l'accepter, sans quoi aucun appareil ne répond.
+2. Double-cliquer sur Lanterne, puis fermer le message qui dit qu'Apple ne peut pas la vérifier.
+3. Réglages Système → **Confidentialité et sécurité** → en bas, « Lanterne a été bloquée… » → **Ouvrir quand même**, puis confirmer avec le mot de passe du Mac. (Jusqu'à macOS 14, un clic droit sur l'application → **Ouvrir** suffit.)
+4. Au premier scan, macOS demande l'accès au **réseau local** : il faut l'accepter, sans quoi aucun appareil ne répond. Pour le changer ensuite : Réglages Système → Confidentialité et sécurité → Réseau local.
+
+Si macOS dit que l'application « est endommagée », c'est la mise en quarantaine du fichier téléchargé ; dans le Terminal :
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Lanterne.app
+```
+
+À l'ouverture d'un mot de passe enregistré, macOS peut demander l'autorisation d'accéder au trousseau (élément « Lanterne ») : choisir **Toujours autoriser**.
+
+## Que signaler
+
+Les retours sont les bienvenus dans les [tickets](https://github.com/altzone/lanterne/issues), avec la version de macOS et le type de Mac. Le plus utile : *Paramètres → Diagnostic → Lancer le diagnostic*, puis *Copier le rapport* (ou *Enregistrer le rapport*) pour le joindre au ticket, et ce qui ne marche pas comme sur Windows.
 
 ## Ce qui change par rapport à Windows
 
@@ -31,7 +46,7 @@ Les données sont dans `~/Library/Application Support/Lanterne`.
 
 ## Distribution
 
-1. **Hors Store** : application signée avec un certificat *Developer ID Application* et notarisée par Apple, distribuée en `.dmg` avec les versions GitHub.
+1. **Hors Store** : `.dmg` joint à chaque version GitHub par le workflow **Publication**. Aujourd'hui signé « ad hoc » (sans certificat) ; signé *Developer ID Application* et notarisé par Apple dès que les secrets ci-dessous existent, et alors plus aucun avertissement à l'ouverture.
 2. **Mac App Store** : même code, dans le bac à sable d'Apple (accès réseau autorisé, Nmap non disponible).
 
 Les deux demandent un compte Apple Developer ; l'identifiant de l'application est `net.altzone.lanterne`.

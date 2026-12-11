@@ -1,8 +1,8 @@
 name: Publication
 
-# Construit les deux exécutables Windows sur une machine de GitHub, à partir
-# des sources, et les publie sur la page des versions avec leurs sommes de
-# contrôle. Les notes viennent de la section « ## 1.2.3 » de CHANGELOG.md.
+# Construit les deux exécutables Windows et l'application Mac sur des
+# machines de GitHub, à partir des sources, et les publie sur la page des
+# versions avec leurs sommes de contrôle. Les notes viennent de la section « ## 1.2.3 » de CHANGELOG.md.
 #
 # Deux façons de publier la version inscrite dans wails.json :
 #   - onglet Actions → Publication → « Run workflow » : l'étiquette v1.2.3
@@ -131,3 +131,70 @@ jobs:
             gh release create "$TAG" $files --title "Lanterne $VERSION" --notes-file notes-version.md --target "$GITHUB_SHA"
           fi
           echo "Version publiée : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  # L'application Mac universelle, ajoutée à la version que le job précédent
+  # vient de publier. Signée et notarisée si les secrets Apple existent
+  # (voir docs/macos.md), signée ad hoc sinon.
+  macos:
+    name: Application Mac
+    needs: publier
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Version
+        run: |
+          version="$(node -p "require('./wails.json').info.productVersion")"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+      - name: Interface
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Construction
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          wails build -platform darwin/universal -skipbindings -s
+          lipo -info build/bin/Lanterne.app/Contents/MacOS/Lanterne
+      # L'application qui sera publiée démarre et se reconnaît.
+      - name: Vérification
+        env:
+          LANTERNE_DIAG_SKIP: sweep,gateway,shares,notify
+          LANTERNE_NO_KEYCHAIN: "1"
+        run: |
+          report="$RUNNER_TEMP/diagnostic.txt"
+          set +e
+          perl -e 'alarm 180; exec @ARGV' build/bin/Lanterne.app/Contents/MacOS/Lanterne --diag "$report"
+          code=$?
+          set -e
+          cat "$report"
+          if [ "$code" -gt 1 ]; then echo "::error::code de sortie inattendu : $code"; exit 1; fi
+          if ! grep -qF "Lanterne $VERSION " "$report"; then echo "::error::l'application ne se présente pas comme la version $VERSION"; exit 1; fi
+      - name: Paquet
+        run: tools/macos/package.sh
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/bin
+          gh release download "$TAG" -p SHA256SUMS.txt --clobber
+          grep -v 'Lanterne-macos.dmg' SHA256SUMS.txt > sums.tmp || true
+          shasum -a 256 Lanterne-macos.dmg >> sums.tmp
+          mv sums.tmp SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" Lanterne-macos.dmg SHA256SUMS.txt --clobber

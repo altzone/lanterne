@@ -123,7 +123,8 @@ jobs:
   # L'application Mac universelle (Apple Silicon et Intel). Avec les secrets
   # MACOS_CERTIFICATE_P12, MACOS_CERTIFICATE_PASSWORD, APPLE_API_KEY_P8,
   # APPLE_API_KEY_ID et APPLE_API_ISSUER_ID, elle est signée (Developer ID)
-  # et notarisée par Apple ; sans eux, elle s'ouvre par clic droit → Ouvrir.
+  # et notarisée par Apple ; sans eux, elle reçoit une signature ad hoc et
+  # macOS demande de confirmer son ouverture.
   # Voir docs/macos.md.
   macos:
     name: macOS (universel)
@@ -183,51 +184,10 @@ jobs:
           if [ -f "$crash" ] && grep -v '^# ' "$crash" | grep -q '[^[:space:]]'; then cat "$crash"; echo "arrêt anormal pendant le diagnostic"; exit 1; fi
           # 0 : tout est bon ; 1 : au moins une vérification en échec (lue dans le rapport).
           if [ "$code" -gt 1 ]; then echo "code de sortie inattendu : $code"; exit 1; fi
-      # Le certificat va dans un trousseau temporaire, détruit en fin de job.
-      - name: Signature
-        if: env.MACOS_CERTIFICATE_P12 != ''
-        run: |
-          kc="$RUNNER_TEMP/signature.keychain-db"
-          kcpass="$(uuidgen)"
-          echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p "$kcpass" "$kc"
-          security set-keychain-settings -lut 3600 "$kc"
-          security unlock-keychain -p "$kcpass" "$kc"
-          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpass" "$kc" > /dev/null
-          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/cert.p12"
-          identity="$(security find-identity -v -p codesigning "$kc" | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.*)".*/\1/')"
-          if [ -z "$identity" ]; then echo "aucune identité « Developer ID Application » dans le certificat"; exit 1; fi
-          echo "MACOS_IDENTITY=$identity" >> "$GITHUB_ENV"
-          # Exécution renforcée (hardened runtime) et horodatage : exigés
-          # pour la notarisation.
-          codesign --force --options runtime --timestamp --sign "$identity" build/bin/Lanterne.app
-          codesign --verify --strict --verbose=2 build/bin/Lanterne.app
-      - name: Image disque
-        run: |
-          mkdir -p build/dmg
-          cp -R build/bin/Lanterne.app build/dmg/
-          ln -s /Applications build/dmg/Applications
-          hdiutil create -volname Lanterne -srcfolder build/dmg -ov -format UDZO build/bin/Lanterne-macos.dmg
-          if [ -n "${MACOS_IDENTITY:-}" ]; then
-            codesign --force --timestamp --sign "$MACOS_IDENTITY" build/bin/Lanterne-macos.dmg
-          fi
-          ls -la build/bin
-      # Apple vérifie l'application et délivre un ticket, agrafé à l'image :
-      # Gatekeeper l'ouvre alors sans avertissement, même hors ligne.
-      - name: Notarisation
-        if: env.MACOS_CERTIFICATE_P12 != '' && env.APPLE_API_KEY_P8 != ''
-        run: |
-          key="$RUNNER_TEMP/AuthKey.p8"
-          printf '%s' "$APPLE_API_KEY_P8" > "$key"
-          xcrun notarytool submit build/bin/Lanterne-macos.dmg --key "$key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait --timeout 20m
-          rm "$key"
-          xcrun stapler staple build/bin/Lanterne-macos.dmg
-          spctl --assess --type open --context context:primary-signature --verbose=2 build/bin/Lanterne-macos.dmg
-      - name: Nettoyage du trousseau
-        if: always() && env.MACOS_CERTIFICATE_P12 != ''
-        run: security delete-keychain "$RUNNER_TEMP/signature.keychain-db" || true
+      # Signature (Developer ID si les secrets existent, ad hoc sinon), image
+      # disque et notarisation : tools/macos/package.sh.
+      - name: Paquet
+        run: tools/macos/package.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
